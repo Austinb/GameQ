@@ -31,7 +31,7 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php }}
-          extensions: bz2,xml,curl
+          extensions: bz2,xml,curl,mbstring
 
       - name: Checkout
         uses: actions/checkout@v6

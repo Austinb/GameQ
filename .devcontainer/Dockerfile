@@ -30,6 +30,7 @@ RUN apt-get update && apt-get upgrade -y \
     php$PHP_VERSION-dev \
     php$PHP_VERSION-bz2 \
     php$PHP_VERSION-curl \
+    php$PHP_VERSION-mbstring \
     php$PHP_VERSION-xml \
     php$PHP_VERSION-xdebug \
     && curl -sLS https://getcomposer.org/installer | php -- --install-dir=/usr/bin/ --filename=composer \
