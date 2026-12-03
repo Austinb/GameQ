@@ -215,7 +215,7 @@ class Source extends Protocol
     }
 
     /**
-     * Authenticate INFO only when explicitly challenged, using the INFO reply's token.
+     * Authenticate unanswered queries only when explicitly challenged.
      *
      * @param array $responses
      * @return array
@@ -228,31 +228,18 @@ class Source extends Protocol
             return [];
         }
 
-        $follow_up_packets = [];
         // Engine detection during inspection must not change the normal parser's state.
         $protocol = clone $this;
         try {
-            foreach ($protocol->groupResponsePackets($responses) as $packet_id => $packet) {
-                if (is_array($packet)) {
-                    $packet = $protocol->processPackets($packet_id, $packet);
-                }
-                if (in_array(substr($packet, 0, 1), ["\x49", "\x6d"], true)) {
-                    return [];
-                }
-                if (strlen($packet) === 5 && substr($packet, 0, 1) === "\x41") {
-                    $follow_up_packets = [self::PACKET_DETAILS => self::A2S_INFO_REQUEST . substr($packet, 1)];
-                }
-            }
+            return $protocol->getChallengeFollowUps($responses);
         } catch (Exception $exception) {
             // Normal parsing still reports malformed responses using the existing debug/offline handling.
             return [];
         }
-
-        return $follow_up_packets;
     }
 
     /**
-     * Remove the challenge control replies consumed by the INFO follow-up.
+     * Remove the challenge control replies consumed by the query follow-up.
      *
      * @param array $responses
      * @return array
@@ -271,7 +258,52 @@ class Source extends Protocol
     // Internal methods
 
     /**
-     * Group single and split replies for parsing and INFO handshake inspection.
+     * Use the most recently received challenge for requests without a data reply.
+     *
+     * @param array $responses
+     * @return array
+     * @throws \GameQ\Exception\Protocol
+     */
+    protected function getChallengeFollowUps(array $responses)
+    {
+        $header_lengths = [
+            self::PACKET_DETAILS => strlen(self::A2S_INFO_REQUEST),
+            self::PACKET_PLAYERS => 5,
+            self::PACKET_RULES => 5,
+        ];
+        $follow_up_packets = array_intersect_key($this->getPacket('!' . self::PACKET_CHALLENGE), $header_lengths);
+        $response_types = [
+            "\x49" => self::PACKET_DETAILS,
+            "\x6d" => self::PACKET_DETAILS,
+            "\x44" => self::PACKET_PLAYERS,
+            "\x45" => self::PACKET_RULES,
+        ];
+        $challenge = null;
+        foreach ($this->groupResponsePackets($responses) as $packet_id => $packet) {
+            if (is_array($packet)) {
+                $packet = $this->processPackets($packet_id, $packet);
+            }
+            $response_type = substr($packet, 0, 1);
+            if (isset($response_types[$response_type])) {
+                unset($follow_up_packets[$response_types[$response_type]]);
+            }
+            if (strlen($packet) === 5 && $response_type === "\x41") {
+                // A challenge carries no request type; cache the latest token for pending queries.
+                $challenge = substr($packet, 1);
+            }
+        }
+        if ($challenge === null) {
+            return [];
+        }
+        foreach ($follow_up_packets as $packet_type => $packet) {
+            $follow_up_packets[$packet_type] = substr($packet, 0, $header_lengths[$packet_type]) . $challenge;
+        }
+
+        return $follow_up_packets;
+    }
+
+    /**
+     * Group single and split replies for parsing and query handshake inspection.
      *
      * @param array $responses
      * @return array
