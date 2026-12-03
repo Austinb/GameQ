@@ -102,23 +102,28 @@ class Beammp extends Protocol
     public static $backendResult = [];
 
     /**
-     * Do request with builtin php methods
+     * Cache the backend list and record the selected server as JSON.
      *
      * @param Server $server
+     * @throws Exception
      */
     public function beforeSend(Server $server)
     {
         if (empty(self::$backendResult)) {
-            $context = stream_context_create(['http' => ['method' => 'POST', 'content' => '']]);
-            self::$backendResult = json_decode(file_get_contents('https://backend.beammp.com/servers/', false, $context), true);
-            if (self::$backendResult === null) {
-                self::$backendResult = [];
+            $response = file_get_contents('https://backend.beammp.com/servers-info');
+            if ($response === false) {
+                throw new Exception('Unable to retrieve BeamMP server list.');
+            }
+            self::$backendResult = json_decode($response, true);
+            if (!is_array(self::$backendResult)) {
+                throw new Exception('Invalid BeamMP backend response.');
             }
         }
 
-        $this->packets_response = current(array_filter(self::$backendResult, function ($s) use ($server) {
-            return ($s['ip'] == $server->ip && $s['port'] == $server->port_query);
+        $serverData = current(array_filter(self::$backendResult, function ($entry) use ($server) {
+            return ($entry['ip'] == $server->ip && $entry['port'] == $server->port_query);
         }));
+        $this->packets_response = $serverData === false ? [] : [json_encode($serverData)];
         $this->realIp = $server->ip;
         $this->realPortQuery = $server->port_query;
     }
@@ -131,23 +136,28 @@ class Beammp extends Protocol
      */
     public function processResponse()
     {
+        if (empty($this->packets_response)) {
+            return [];
+        }
+
+        $serverData = json_decode(implode('', $this->packets_response), true);
+        if (!is_array($serverData)) {
+            throw new Exception('Invalid BeamMP server response.');
+        }
+
         $result = new Result();
         $result->add('dedicated', true);
         $result->add('mod', 'beammp');
         $result->add('ip', $this->realIp);
         $result->add('port', $this->realPortQuery);
 
-        if (empty($this->packets_response)) {
-            $result->add('online', false);
-        } else {
-            $this->packets_response['players_list'] = explode(';', $this->packets_response['playerslist'], -1);
-            $this->packets_response['players_count'] = count($this->packets_response['players_list']);
-            unset($this->packets_response['players']);
+        $serverData['players_list'] = explode(';', $serverData['playerslist'], -1);
+        $serverData['players_count'] = count($serverData['players_list']);
+        unset($serverData['players']);
 
-            $result->add('online', true);
-            foreach ($this->packets_response as $k => $v) {
-                $result->add($k, $v);
-            }
+        $result->add('online', true);
+        foreach ($serverData as $key => $value) {
+            $result->add($key, $value);
         }
 
         return $result->fetch();
