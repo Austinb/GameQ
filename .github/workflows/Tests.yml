@@ -34,7 +34,7 @@ jobs:
           extensions: bz2,xml,curl,mbstring
 
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           fetch-depth: 10
 
@@ -42,7 +42,7 @@ jobs:
         run: composer validate
         
       - name: Cache composer files
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.composer/cache/files
           key: dependencies-php-${{ matrix.php }}-composer-${{ hashFiles('composer.json') }}
