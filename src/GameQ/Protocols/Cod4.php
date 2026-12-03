@@ -24,7 +24,7 @@ namespace GameQ\Protocols;
  * @package GameQ\Protocols
  * @author  Austin Bischoff <austin@codebeard.com>
  */
-class Cod4 extends Quake3
+class Cod4 extends Cod
 {
     /**
      * String name of this protocol class

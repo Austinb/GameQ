@@ -28,7 +28,7 @@ use GameQ\Result;
  * @package GameQ\Protocols
  * @author  Wilson Jesus <>
  */
-class Codmw2 extends Quake3
+class Codmw2 extends Cod
 {
     /**
      * String name of this protocol class
