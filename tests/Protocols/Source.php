@@ -146,7 +146,11 @@ class Source extends Base
             $gameq->setOption('timeout', 1);
             $gameq->setOption('stream_timeout', 100000);
             $gameq->removeFilter('normalize');
-            $gameq->addServer(['id' => 'fixture', 'type' => 'cs16', 'host' => $address]);
+            $gameq->addServer([
+                'id' => 'fixture',
+                'type' => isset($expected['rules']) ? 'source' : 'cs16',
+                'host' => $address,
+            ]);
             $results = $gameq->process();
 
             $plain_info = "\xFF\xFF\xFF\xFF\x54Source Engine Query\x00";
@@ -171,7 +175,15 @@ class Source extends Base
 
             if (!in_array($mode, ['no-rules-challenge', 'info-only-challenge'], true)) {
                 $this->assertCount(1, $results['fixture']['players']);
-                $this->assertSame(0, $results['fixture']['num_rules']);
+                if (isset($expected['rules'])) {
+                    $this->assertSame(count($expected['rules']), $results['fixture']['num_rules']);
+                    $this->assertSame(
+                        $expected['rules'],
+                        array_intersect_key($results['fixture'], $expected['rules'])
+                    );
+                } else {
+                    $this->assertSame(0, $results['fixture']['num_rules']);
+                }
             } else {
                 $this->assertArrayNotHasKey('num_rules', $results['fixture']);
             }
@@ -186,6 +198,8 @@ class Source extends Base
 
     public function infoChallengeModes()
     {
+        $compressed = require __DIR__ . '/Fixtures/Source/CompressedRules.php';
+
         return [
             'preliminary challenge unanswered' => [
                 'no-rules-challenge', ['follow_up' => false, 'has_info' => true, 'online' => true],
@@ -207,6 +221,14 @@ class Source extends Base
             ],
             'repeated challenges retain the parse error without looping' => [
                 'repeated-info-challenge', ['follow_up' => true, 'has_info' => false, 'online' => false],
+            ],
+            'compressed RULES over UDP' => [
+                'compressed-rules',
+                ['follow_up' => false, 'has_info' => true, 'online' => true, 'rules' => $compressed['rules']],
+            ],
+            'reordered compressed RULES over UDP' => [
+                'compressed-rules-reordered',
+                ['follow_up' => false, 'has_info' => true, 'online' => true, 'rules' => $compressed['rules']],
             ],
         ];
     }
@@ -254,6 +276,10 @@ class Source extends Base
                 $split . "\x02\x00" . pack('v', 1248) . substr($info, 0, 30),
                 $split . "\x02\x01" . pack('v', 1248) . substr($info, 30),
             ]],
+            'split Source 2006 INFO' => [\GameQ\Protocols\Source::class, [
+                $split . "\x02\x00" . substr($info, 0, 30),
+                $split . "\x02\x01" . substr($info, 30),
+            ]],
             'split GoldSource INFO' => [\GameQ\Protocols\Cs16::class, [
                 $split . "\x02" . substr($gold, 0, 30),
                 $split . "\x12" . substr($gold, 30),
@@ -262,14 +288,109 @@ class Source extends Base
     }
 
     /**
-     * @dataProvider malformedInfoReplies
+     * @dataProvider splitRulesResponses
      */
-    public function testMalformedRepliesKeepParseErrors(array $responses)
+    public function testSplitRulesResponses($protocol_class, array $responses, array $expected)
+    {
+        $protocol = new $protocol_class();
+        $protocol->packetResponse($responses);
+
+        $this->assertSame($expected, $protocol->processResponse());
+    }
+
+    public function splitRulesResponses()
+    {
+        $compressed_fixture = require __DIR__ . '/Fixtures/Source/CompressedRules.php';
+        $payload = "\xFF\xFF\xFF\xFFE\x02\x00hostname\x00Split fixture\x00mp_timelimit\x0030\x00";
+        $expected = ['num_rules' => 2, 'hostname' => 'Split fixture', 'mp_timelimit' => '30'];
+        $chunks = [substr($payload, 0, 16), substr($payload, 16, -2), substr($payload, -2)];
+        $header = "\xFE\xFF\xFF\xFF" . pack('V', 1);
+        $source = [];
+        $legacy_source = [];
+        $gold = [];
+        foreach ($chunks as $index => $chunk) {
+            $source[] = $header . "\x03" . chr($index) . pack('v', 1248) . $chunk;
+            $legacy_source[] = $header . "\x03" . chr($index) . $chunk;
+            $gold[] = $header . chr(($index << 4) | 3) . $chunk;
+        }
+
+        $cases = [];
+        foreach ([
+            'in order' => [0, 1, 2],
+            'first two swapped' => [1, 0, 2],
+            'short last fragment first' => [2, 0, 1],
+        ] as $name => $order) {
+            $cases['Source ' . $name] = [
+                \GameQ\Protocols\Source::class,
+                [$source[$order[0]], $source[$order[1]], $source[$order[2]]],
+                $expected,
+            ];
+            $cases['Source 2006 ' . $name] = [
+                \GameQ\Protocols\Source::class,
+                [$legacy_source[$order[0]], $legacy_source[$order[1]], $legacy_source[$order[2]]],
+                $expected,
+            ];
+            $cases['GoldSource ' . $name] = [
+                \GameQ\Protocols\Cs16::class,
+                [$gold[$order[0]], $gold[$order[1]], $gold[$order[2]]],
+                $expected,
+            ];
+            $compressed = [];
+            foreach ($order as $index) {
+                $compressed[] = $compressed_fixture['packets'][$index];
+            }
+            $cases['Source compressed ' . $name] = [
+                \GameQ\Protocols\Source::class,
+                $compressed,
+                ['num_rules' => count($compressed_fixture['rules'])] + $compressed_fixture['rules'],
+            ];
+        }
+
+        $cases['Source compressed single response'] = [
+            \GameQ\Protocols\Source::class,
+            [
+                "\xFE\xFF\xFF\xFF" . pack('V', 0x80000042) . "\x01\x00"
+                . pack('V', strlen($payload)) . pack('V', crc32($payload)) . bzcompress($payload),
+            ],
+            $expected,
+        ];
+
+        return $cases;
+    }
+
+    public function invalidCompressedResponses()
+    {
+        $fixture = require __DIR__ . '/Fixtures/Source/CompressedRules.php';
+        $packets = $fixture['packets'];
+        $wrong_size = $wrong_crc = $invalid_bzip = $truncated = $packets;
+        $wrong_size[0] = substr_replace($packets[0], pack('V', strlen($fixture['payload']) + 1), 10, 4);
+        $wrong_crc[0] = substr_replace($packets[0], pack('V', crc32($fixture['payload']) ^ 1), 14, 4);
+        $invalid_bzip[0] = substr_replace($packets[0], 'BAD', 18, 3);
+        $truncated[0] = substr($packets[0], 0, 16);
+
+        return [
+            'decoded size mismatch' => [$wrong_size, 'Decompressed response length mismatch'],
+            'CRC32 mismatch' => [$wrong_crc, 'CRC32 checksum mismatch'],
+            'invalid bzip2 stream' => [$invalid_bzip, 'Unable to decompress Source response'],
+            'missing fragment zero' => [array_slice($packets, 1), 'Missing first compressed Source fragment'],
+            'missing middle fragment' => [[$packets[0], $packets[2]], null],
+            'truncated compression metadata' => [$truncated, 'Unable to read length=4 from buffer'],
+        ];
+    }
+
+    /**
+     * @dataProvider malformedInfoReplies
+     * @dataProvider invalidCompressedResponses
+     */
+    public function testMalformedRepliesKeepParseErrors(array $responses, $message = null)
     {
         $this->stub->challengeParseAndApply(new \GameQ\Buffer("\xFF\xFF\xFF\xFF\x41\x01%s\x04"));
         $this->assertSame([], $this->stub->getFollowUpPackets($responses));
         $this->stub->packetResponse($responses);
         $this->expectException(\GameQ\Exception\Protocol::class);
+        if ($message !== null) {
+            $this->expectExceptionMessage($message);
+        }
         $this->stub->processResponse();
     }
 

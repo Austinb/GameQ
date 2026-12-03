@@ -298,7 +298,7 @@ class Source extends Protocol
     }
 
     /**
-     * Process the split packets and decompress if necessary
+     * Reassemble split packets in fragment order, decompressing if necessary, then remove the response header.
      *
      * @SuppressWarnings(PHPMD.UnusedLocalVariable)
      *
@@ -313,7 +313,7 @@ class Source extends Protocol
         $packs = [];
 
         // We have multiple packets so we need to get them and order them
-        foreach ($packets as $i => $packet) {
+        foreach ($packets as $packet) {
             // Make a buffer so we can read this info
             $buffer = new Buffer($packet);
 
@@ -321,74 +321,15 @@ class Source extends Protocol
             if ($this->source_engine == self::GOLDSOURCE_ENGINE) {
                 // Grab the packet number (byte)
                 $packet_number = $buffer->readInt8();
-
-                // We need to burn the extra header (\xFF\xFF\xFF\xFF) on first loop
-                if ($i == 0) {
-                    $buffer->read(4);
-                }
-
-                // Now add the rest of the packet to the new array with the packet_number as the id so we can order it
-                $packs[$packet_number] = $buffer->getBuffer();
             } else {
                 // Number of packets in this set (byte)
                 $buffer->readInt8();
 
                 // The current packet number (byte)
                 $packet_number = $buffer->readInt8();
-
-                // Check to see if this is compressed
-                // @todo: Check to make sure these decompress correctly, new changes may affect this loop.
-                if ($packet_id & 0x80000000) {
-                    // Check to see if we have Bzip2 installed
-                    if (!function_exists('bzdecompress')) {
-                        // @codeCoverageIgnoreStart
-                        throw new Exception(
-                            'Bzip2 is not installed.  See http://www.php.net/manual/en/book.bzip2.php for more info.',
-                            0
-                        );
-                        // @codeCoverageIgnoreEnd
-                    }
-
-                    // Get the length of the packet (long)
-                    $packet_length = $buffer->readInt32Signed();
-
-                    // Checksum for the decompressed packet (long), burn it - doesnt work in split responses
-                    $buffer->readInt32Signed();
-
-                    // Try to decompress
-                    $result = bzdecompress($buffer->getBuffer());
-
-                    // Now verify the length
-                    if (strlen($result) != $packet_length) {
-                        // @codeCoverageIgnoreStart
-                        throw new Exception(
-                            "Checksum for compressed packet failed! Length expected: {$packet_length}, length
-                            returned: " . strlen($result)
-                        );
-                        // @codeCoverageIgnoreEnd
-                    }
-
-                    // We need to burn the extra header (\xFF\xFF\xFF\xFF) on first loop
-                    if ($i == 0) {
-                        $result = substr($result, 4);
-                    }
-                } else {
-                    // Get the packet length (short), burn it
-                    $buffer->readInt16Signed();
-
-                    // We need to burn the extra header (\xFF\xFF\xFF\xFF) on first loop
-                    if ($i == 0) {
-                        $buffer->read(4);
-                    }
-
-                    // Grab the rest of the buffer as a result
-                    $result = $buffer->getBuffer();
-                }
-
-                // Add this packet to the list
-                $packs[$packet_number] = $result;
             }
 
+            $packs[$packet_number] = $buffer->getBuffer();
             unset($buffer);
         }
 
@@ -398,8 +339,63 @@ class Source extends Protocol
         // Sort the packets by packet number
         ksort($packs);
 
-        // Now combine the packs into one and return
-        return implode("", $packs);
+        if ($this->source_engine == self::SOURCE_ENGINE) {
+            if ($packet_id & 0x80000000) {
+                $packs = [$this->decompressPackets($packs)];
+            } elseif (substr(reset($packs), 0, 4) !== "\xFF\xFF\xFF\xFF") {
+                // Legacy Source omits the size field. Inspect fragment zero, not arrival order.
+                foreach ($packs as $packet_number => $packet) {
+                    $buffer = new Buffer($packet);
+                    $buffer->readInt16Signed();
+                    $packs[$packet_number] = $buffer->getBuffer();
+                }
+            }
+        }
+
+        // The response header belongs to fragment zero, not the first datagram received.
+        $buffer = new Buffer(implode("", $packs));
+        $buffer->read(4);
+
+        return $buffer->getBuffer();
+    }
+
+    /**
+     * Decompress an ordered Source 2006 response and validate its length and CRC32.
+     *
+     * @param array $packets
+     * @return string
+     * @throws \GameQ\Exception\Protocol
+     */
+    protected function decompressPackets(array $packets)
+    {
+        if (!function_exists('bzdecompress')) {
+            // @codeCoverageIgnoreStart
+            throw new Exception('Bzip2 is not installed. See http://www.php.net/manual/en/book.bzip2.php for more info.');
+            // @codeCoverageIgnoreEnd
+        }
+        if (!isset($packets[0])) {
+            throw new Exception('Missing first compressed Source fragment.');
+        }
+
+        // Compression metadata belongs only to fragment zero; the stream spans all fragments.
+        $buffer = new Buffer($packets[0]);
+        $packet_length = $buffer->readInt32();
+        $checksum = $buffer->read(4);
+        $packets[0] = $buffer->getBuffer();
+        $result = bzdecompress(implode('', $packets));
+        if (!is_string($result)) {
+            throw new Exception('Unable to decompress Source response: bzip2 returned ' . var_export($result, true));
+        }
+        if (strlen($result) != $packet_length) {
+            throw new Exception(
+                "Decompressed response length mismatch: expected {$packet_length}, received " . strlen($result)
+            );
+        }
+        if (pack('V', crc32($result)) !== $checksum) {
+            throw new Exception('CRC32 checksum mismatch for compressed Source response.');
+        }
+
+        return $result;
     }
 
     /**

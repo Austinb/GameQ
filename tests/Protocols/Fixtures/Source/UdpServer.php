@@ -1,6 +1,6 @@
 <?php
 /**
- * Local A2S fixture for plain INFO, independent INFO challenges and missing replies.
+ * Local A2S fixture for INFO challenges, missing replies and compressed split RULES.
  */
 
 if (!isset($argv[1], $argv[2])
@@ -9,6 +9,7 @@ if (!isset($argv[1], $argv[2])
         [
             'no-rules-challenge', 'info-challenge', 'info-only-challenge', 'plain-info',
             'silent-info', 'silent-follow-up', 'repeated-info-challenge',
+            'compressed-rules', 'compressed-rules-reordered',
         ],
         true
     )
@@ -41,9 +42,13 @@ $requiresInfoChallenge = in_array(
 );
 $infoResponse = "\xFF\xFF\xFF\xFFI\x11A2S fixture\x00de_dust2\x00cstrike\x00Counter-Strike\x00"
     . pack('vCCC', 10, 1, 16, 0) . "dw\x00\x01" . "1.1.2.7/Stdio\x00";
+if (strpos($mode, 'compressed-rules') === 0) {
+    $compressedRules = require __DIR__ . '/CompressedRules.php';
+}
 
 while (($request = stream_socket_recvfrom($server, 1400, 0, $peer)) !== false && $request !== '') {
     $response = '';
+    $responses = [];
     if ($request === "\xFF\xFF\xFF\xFF\x56\x00\x00\x00\x00") {
         if ($answersRulesChallenge) {
             $response = "\xFF\xFF\xFF\xFF\x41" . $rulesChallenge;
@@ -67,12 +72,24 @@ while (($request = stream_socket_recvfrom($server, 1400, 0, $peer)) !== false &&
     } elseif ($answersRulesChallenge && $request === "\xFF\xFF\xFF\xFF\x55" . $rulesChallenge) {
         $response = "\xFF\xFF\xFF\xFF\x44\x01\x00Fixture Player\x00" . pack('V', 0) . "\x00\x00\x48\x41";
     } elseif ($answersRulesChallenge && $request === "\xFF\xFF\xFF\xFF\x56" . $rulesChallenge) {
-        $response = "\xFF\xFF\xFF\xFF\x45\x00\x00";
+        if (isset($compressedRules)) {
+            $responses = $compressedRules['packets'];
+            if ($mode === 'compressed-rules-reordered') {
+                $responses = array_reverse($responses);
+            }
+        } else {
+            $response = "\xFF\xFF\xFF\xFF\x45\x00\x00";
+        }
     }
 
-    if ($response !== '' && stream_socket_sendto($server, $response, 0, $peer) !== strlen($response)) {
-        fwrite(STDERR, "Unable to write the complete A2S fixture response.\n");
-        exit(1);
+    if ($response !== '') {
+        $responses[] = $response;
+    }
+    foreach ($responses as $response) {
+        if (stream_socket_sendto($server, $response, 0, $peer) !== strlen($response)) {
+            fwrite(STDERR, "Unable to write the complete A2S fixture response.\n");
+            exit(1);
+        }
     }
 }
 
