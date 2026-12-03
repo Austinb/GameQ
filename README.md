@@ -41,6 +41,9 @@ $results = $GameQ->process();
 For Counter-Strike 2 servers, use `'type' => 'cs2'`. CS2 uses the standard Valve A2S query protocol;
 the existing `'csgo'` type remains compatible. Player details depend on what the server exposes.
 
+Source-based servers allowing unchallenged INFO can still be queried if the preliminary challenge
+gets no reply. Player and rule queries requiring that token are skipped in this case.
+
 Need more? See the [Examples](https://github.com/Austinb/GameQ/wiki/Examples-v3) as well as the [Documentation](https://austinb.github.io/GameQ/api/).
 
 ## Contributing 
