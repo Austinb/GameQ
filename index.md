@@ -41,8 +41,12 @@ $results = $GameQ->process();
 For Counter-Strike 2 servers, use `'type' => 'cs2'`. CS2 uses the standard Valve A2S query protocol;
 the existing `'csgo'` type remains compatible. Player details depend on what the server exposes.
 
-Source-based servers allowing unchallenged INFO can still be queried if the preliminary challenge
-gets no reply. Player and rule queries requiring that token are skipped in this case.
+Source-based queries negotiate INFO separately from the preliminary player/rule challenge.
+The first INFO request is sent without a token, supporting older servers such as Reunion 0.1.0.137.
+If the server returns a challenge instead of INFO, GameQ sends one authenticated INFO follow-up
+using that token, preserving any player and rule responses already received. Missing replies alone
+do not trigger another request. If the preliminary challenge goes unanswered, player and rule queries
+requiring its token are skipped, but INFO can still be queried.
 
 Need more? See the [Examples](https://github.com/Austinb/GameQ/wiki/Examples-v3) as well as the [Documentation](https://austinb.github.io/GameQ/api/).
 
