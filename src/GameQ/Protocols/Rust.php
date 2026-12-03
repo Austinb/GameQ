@@ -141,7 +141,7 @@ class Rust extends Source
     }
 
     /**
-     * Parse keywords
+     * Parse ASCII Rust keywords, browser tags and regions.
      *
      * @param array $keywords
      */
@@ -155,13 +155,13 @@ class Rust extends Source
 
         foreach ($keywords as $gametag) {
             $parsed = false;
-            $gametag = trim(mb_strtolower($gametag));
+            $gametag = trim(strtolower($gametag));
             if (in_array($gametag, $this->server_tags)) {
                 $parsed = true;
                 $result['server.tags'][] = $gametag;
             } elseif (in_array($gametag, $this->region_tags)) {
                 $parsed = true;
-                $result['region'] = mb_strtoupper($gametag);
+                $result['region'] = strtoupper($gametag);
             } else {
                 foreach ($this->server_keywords as $server_keyword) {
                     if (strpos($gametag, $server_keyword) === 0) {
@@ -169,7 +169,7 @@ class Rust extends Source
                         if ($gametag == $server_keyword) {
                             $result['server.keywords'][$gametag] = true;
                         } else {
-                            $result['server.keywords'][$server_keyword] = mb_substr($gametag, mb_strlen($server_keyword));
+                            $result['server.keywords'][$server_keyword] = substr($gametag, strlen($server_keyword));
                         }
                     }
                 }
