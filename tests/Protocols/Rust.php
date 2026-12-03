@@ -26,6 +26,115 @@ namespace GameQ\Tests\Protocols;
 class Rust extends Base
 {
     /**
+     * @dataProvider keywordCases
+     */
+    public function testKeywordParsingWithoutMbstring($keywords, $expected)
+    {
+        $response = "\xFF\xFF\xFF\xFFI\x11Rust Fixture\x00Procedural Map\x00rust\x00Rust\x00"
+            . pack('vCCC', 0, 1, 2, 0) . "dw\x00\x01" . "1.0\x00\x20" . $keywords . "\x00";
+        $code = 'if (extension_loaded("mbstring")) { fwrite(STDERR, "mbstring must be disabled."); exit(1); }'
+            . 'require ' . var_export(__DIR__ . '/../../src/GameQ/Autoloader.php', true) . ';'
+            . '$protocol = new \GameQ\Protocols\Rust();'
+            . '$protocol->packetResponse([base64_decode(' . var_export(base64_encode($response), true) . ')]);'
+            . 'echo serialize($protocol->processResponse());';
+        $process = proc_open(
+            escapeshellarg(PHP_BINARY) . ' -n -r ' . escapeshellarg($code),
+            [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
+            $pipes
+        );
+        $this->assertTrue(is_resource($process), 'Unable to start PHP without extensions.');
+
+        fclose($pipes[0]);
+        $output = stream_get_contents($pipes[1]);
+        $error = stream_get_contents($pipes[2]);
+        fclose($pipes[1]);
+        fclose($pipes[2]);
+        $this->assertSame(0, proc_close($process), $error . $output);
+        $result = unserialize($output);
+
+        $this->assertSame($keywords, $result['keywords']);
+        foreach ($expected as $key => $value) {
+            $this->assertSame($value, $result[$key], $key);
+        }
+    }
+
+    public function keywordCases()
+    {
+        $maximum = (string)PHP_INT_MAX;
+        $overflow = substr($maximum, 0, -1) . ((int)substr($maximum, -1) + 1);
+        $oversized = str_repeat('9', strlen($maximum) + 1);
+        $invalid = [
+            'cpbogus', 'mp12x', 'cp-1', 'mp1.5', 'cp', 'mp', 'hello', 'vanished',
+            'modded-extra', 'oxideextra', 'carboncopy', 'ptrubbish', 'stbroken',
+        ];
+
+        return [
+            'mixed case, reversed counts, and empty tokens' => [
+                ' CP42, MP200, QP3, Weekly, EU, MODDED, custom-tag, ',
+                [
+                    'server.keywords' => ['cp' => '42', 'mp' => '200', 'qp' => '3', 'modded' => true],
+                    'server.tags' => ['weekly'],
+                    'region' => 'EU',
+                    'unhandled.tags' => ['custom-tag'],
+                    'num_players' => 42,
+                    'max_players' => 200,
+                ],
+            ],
+            'known metadata, flags, and browser tags' => [
+                'mp575,cp547,ptrak,qp17,v2336,training,h994ea700,stok,born1653213379,gmrust,cs123,oxide,carbon,modded,tut,premium',
+                [
+                    'server.keywords' => [
+                        'mp' => '575', 'cp' => '547', 'pt' => 'rak', 'qp' => '17', 'v' => '2336',
+                        'h' => '994ea700', 'st' => 'ok', 'born' => '1653213379', 'gm' => 'rust', 'cs' => '123',
+                        'oxide' => true, 'carbon' => true, 'modded' => true,
+                    ],
+                    'server.tags' => ['training', 'tut', 'premium'],
+                    'unhandled.tags' => [],
+                    'num_players' => 547,
+                    'max_players' => 575,
+                ],
+            ],
+            'invalid values and unrelated prefixes preserve original counts' => [
+                implode(',', $invalid),
+                [
+                    'server.keywords' => [],
+                    'server.tags' => [],
+                    'unhandled.tags' => $invalid,
+                    'num_players' => 1,
+                    'max_players' => 2,
+                ],
+            ],
+            'zero and leading zeros are valid' => [
+                'cp0,mp000200',
+                [
+                    'server.keywords' => ['cp' => '0', 'mp' => '000200'],
+                    'unhandled.tags' => [],
+                    'num_players' => 0,
+                    'max_players' => 200,
+                ],
+            ],
+            'counts outside integer range preserve original counts' => [
+                'cp' . $overflow . ',mp' . $oversized,
+                [
+                    'server.keywords' => [],
+                    'unhandled.tags' => ['cp' . $overflow, 'mp' . $oversized],
+                    'num_players' => 1,
+                    'max_players' => 2,
+                ],
+            ],
+            'largest representable counts are valid' => [
+                'cp' . $maximum . ',mp' . $maximum,
+                [
+                    'server.keywords' => ['cp' => $maximum, 'mp' => $maximum],
+                    'unhandled.tags' => [],
+                    'num_players' => PHP_INT_MAX,
+                    'max_players' => PHP_INT_MAX,
+                ],
+            ],
+        ];
+    }
+
+    /**
      * Test responses for Rust
      *
      * @dataProvider loadData
