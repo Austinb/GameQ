@@ -21,6 +21,74 @@ namespace GameQ\Tests\Protocols;
 class Eos extends Base
 {
     /**
+     * @dataProvider authenticationTypes
+     */
+    public function testAuthenticationWithoutCompression($grantType, $requestCount)
+    {
+        $process = proc_open(
+            escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/Providers/Eos/http_server.txt'),
+            [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
+            $pipes
+        );
+        $this->assertTrue(is_resource($process), 'Unable to start the local HTTP fixture.');
+
+        try {
+            stream_set_timeout($pipes[1], 5);
+            $address = trim((string)fgets($pipes[1]));
+            $this->assertNotSame('', $address, 'Local HTTP fixture did not become ready.');
+
+            $httpProtocol = new \GameQ\Protocols\Eos();
+            $httpRequest = new \ReflectionMethod($httpProtocol, 'httpRequest');
+            $httpRequest->setAccessible(true);
+
+            // Verify the fixture reproduces undecodable compressed responses with the old header.
+            $this->assertNull($httpRequest->invoke(
+                $httpProtocol,
+                'http://' . $address . '/auth/v1/oauth/token',
+                ['Accept-Encoding: gzip'],
+                'grant_type=client_credentials'
+            ));
+
+            $protocol = $this->getMockBuilder(\GameQ\Protocols\Eos::class)
+                ->setMethods(['httpRequest'])
+                ->getMock();
+            $protocol->expects($this->exactly($requestCount))
+                ->method('httpRequest')
+                ->willReturnCallback(function ($url, $headers, $postfields) use ($address, $httpProtocol, $httpRequest) {
+                    return $httpRequest->invoke(
+                        $httpProtocol,
+                        'http://' . $address . parse_url($url, PHP_URL_PATH),
+                        $headers,
+                        $postfields
+                    );
+                });
+
+            $grant = new \ReflectionProperty(\GameQ\Protocols\Eos::class, 'grant_type');
+            $grant->setAccessible(true);
+            $grant->setValue($protocol, $grantType);
+
+            $authenticate = new \ReflectionMethod($protocol, 'authenticate');
+            $authenticate->setAccessible(true);
+
+            $this->assertSame('local-test-token', $authenticate->invoke($protocol));
+        } finally {
+            foreach ($pipes as $pipe) {
+                fclose($pipe);
+            }
+            proc_terminate($process);
+            proc_close($process);
+        }
+    }
+
+    public function authenticationTypes()
+    {
+        return [
+            'client credentials' => ['client_credentials', 1],
+            'device authentication' => ['external_auth', 2],
+        ];
+    }
+
+    /**
      * Test to ensure the response processing is correct
      *
      * @return void
