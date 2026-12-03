@@ -8,7 +8,7 @@
 GameQ is a PHP library that allows you to query multiple types of multiplayer game & voice servers at the same time.
 
 ## Requirements
-* PHP 5.6.40+ - [Tested](https://github.com/Austinb/GameQ/actions/workflows/Tests.yml) in PHP 5.6, 7.0, 7.1, 7.2, 7.3, 7.4, 8.0, 8.1 & 8.2-dev
+* PHP 5.6.40+ - [Tested](https://github.com/Austinb/GameQ/actions/workflows/Tests.yml) in PHP 5.6, 7.0, 7.1, 7.2, 7.3, 7.4, 8.0, 8.1, 8.2, 8.3, 8.4, 8.5 & 8.6
 * [Bzip2](http://www.php.net/manual/en/book.bzip2.php) - Used for A2S Compressed responses
 
 ## Installation
@@ -28,7 +28,7 @@ require_once('/path/to/src/GameQ/Autoloader.php');
 ```
 The Autoloader.php file provides the same auto loading functionality as the Composer install.
 
-## Example
+## Useage
 ```php
 $GameQ = new \GameQ\GameQ();
 $GameQ->addServer([
@@ -37,7 +37,7 @@ $GameQ->addServer([
 ]);
 $results = $GameQ->process();
 ```
-Need more?  See [Examples](https://github.com/Austinb/GameQ/wiki/Examples-v3).
+Need more? See the [Examples](https://github.com/Austinb/GameQ/wiki/Examples-v3) as well as the [Documentation](https://austinb.github.io/GameQ/api/).
 
 ## Contributing 
  
