@@ -290,20 +290,19 @@ class Source extends Base
     /**
      * @dataProvider splitRulesResponses
      */
-    public function testSplitRulesResponses($protocol_class, array $responses)
+    public function testSplitRulesResponses($protocol_class, array $responses, array $expected)
     {
         $protocol = new $protocol_class();
         $protocol->packetResponse($responses);
 
-        $this->assertSame(
-            ['num_rules' => 2, 'hostname' => 'Split fixture', 'mp_timelimit' => '30'],
-            $protocol->processResponse()
-        );
+        $this->assertSame($expected, $protocol->processResponse());
     }
 
     public function splitRulesResponses()
     {
+        $compressed_fixture = require __DIR__ . '/Fixtures/Source/CompressedRules.php';
         $payload = "\xFF\xFF\xFF\xFFE\x02\x00hostname\x00Split fixture\x00mp_timelimit\x0030\x00";
+        $expected = ['num_rules' => 2, 'hostname' => 'Split fixture', 'mp_timelimit' => '30'];
         $chunks = [substr($payload, 0, 16), substr($payload, 16, -2), substr($payload, -2)];
         $header = "\xFE\xFF\xFF\xFF" . pack('V', 1);
         $source = [];
@@ -324,14 +323,26 @@ class Source extends Base
             $cases['Source ' . $name] = [
                 \GameQ\Protocols\Source::class,
                 [$source[$order[0]], $source[$order[1]], $source[$order[2]]],
+                $expected,
             ];
             $cases['Source 2006 ' . $name] = [
                 \GameQ\Protocols\Source::class,
                 [$legacy_source[$order[0]], $legacy_source[$order[1]], $legacy_source[$order[2]]],
+                $expected,
             ];
             $cases['GoldSource ' . $name] = [
                 \GameQ\Protocols\Cs16::class,
                 [$gold[$order[0]], $gold[$order[1]], $gold[$order[2]]],
+                $expected,
+            ];
+            $compressed = [];
+            foreach ($order as $index) {
+                $compressed[] = $compressed_fixture['packets'][$index];
+            }
+            $cases['Source compressed ' . $name] = [
+                \GameQ\Protocols\Source::class,
+                $compressed,
+                ['num_rules' => count($compressed_fixture['rules'])] + $compressed_fixture['rules'],
             ];
         }
 
@@ -341,49 +352,10 @@ class Source extends Base
                 "\xFE\xFF\xFF\xFF" . pack('V', 0x80000042) . "\x01\x00"
                 . pack('V', strlen($payload)) . pack('V', crc32($payload)) . bzcompress($payload),
             ],
+            $expected,
         ];
 
         return $cases;
-    }
-
-    /**
-     * @dataProvider compressedFragmentOrders
-     */
-    public function testCompressedSplitRulesResponses(array $order)
-    {
-        $fixture = require __DIR__ . '/Fixtures/Source/CompressedRules.php';
-        $this->assertCount(3, $fixture['packets'], 'The compressed stream must span multiple UDP datagrams.');
-        $responses = [];
-        foreach ($order as $index) {
-            $responses[] = $fixture['packets'][$index];
-        }
-        $this->stub->packetResponse($responses);
-        $this->assertSame(
-            ['num_rules' => count($fixture['rules'])] + $fixture['rules'],
-            $this->stub->processResponse()
-        );
-    }
-
-    public function compressedFragmentOrders()
-    {
-        return [
-            'ordered' => [[0, 1, 2]],
-            'first two swapped' => [[1, 0, 2]],
-            'short last fragment first' => [[2, 0, 1]],
-        ];
-    }
-
-    /**
-     * @dataProvider invalidCompressedResponses
-     */
-    public function testInvalidCompressedResponses(array $responses, $message)
-    {
-        $this->stub->packetResponse($responses);
-        $this->expectException(\GameQ\Exception\Protocol::class);
-        if ($message !== null) {
-            $this->expectExceptionMessage($message);
-        }
-        $this->stub->processResponse();
     }
 
     public function invalidCompressedResponses()
@@ -408,13 +380,17 @@ class Source extends Base
 
     /**
      * @dataProvider malformedInfoReplies
+     * @dataProvider invalidCompressedResponses
      */
-    public function testMalformedRepliesKeepParseErrors(array $responses)
+    public function testMalformedRepliesKeepParseErrors(array $responses, $message = null)
     {
         $this->stub->challengeParseAndApply(new \GameQ\Buffer("\xFF\xFF\xFF\xFF\x41\x01%s\x04"));
         $this->assertSame([], $this->stub->getFollowUpPackets($responses));
         $this->stub->packetResponse($responses);
         $this->expectException(\GameQ\Exception\Protocol::class);
+        if ($message !== null) {
+            $this->expectExceptionMessage($message);
+        }
         $this->stub->processResponse();
     }
 
