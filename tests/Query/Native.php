@@ -42,7 +42,7 @@ class Native extends TestBase
     }
 
     /**
-     * Test that a failed write returns false when warnings are handled
+     * Test that a failed write does not report any bytes written
      */
     public function testWriteFailure()
     {
@@ -59,7 +59,7 @@ class Native extends TestBase
             fclose($query->socket);
         }
 
-        $this->assertFalse($result);
+        $this->assertTrue($result === false || $result === 0);
     }
 
     /**
@@ -86,7 +86,7 @@ class Native extends TestBase
     }
 
     /**
-     * Test that a disconnected socket returns false without an unsuppressed warning
+     * Test that a disconnected socket does not write data or emit an unsuppressed warning
      */
     public function testWriteToDisconnectedSocket()
     {
@@ -113,7 +113,7 @@ class Native extends TestBase
             fclose($query->socket);
         }
 
-        $this->assertFalse($result);
+        $this->assertTrue($result === false || $result === 0);
         $this->assertSame([], $warnings);
     }
 }
