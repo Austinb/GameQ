@@ -478,14 +478,7 @@ class GameQ
             }
 
             try {
-                // Iterate over all the packets we need to send
-                foreach ($packets as $packet_data) {
-                    // Now write the packet to the socket.
-                    $socket->write($packet_data);
-
-                    // Let's sleep shortly so we are not hammering out calls rapid fire style
-                    usleep($this->write_wait);
-                }
+                $this->writePackets($socket, $packets);
 
                 unset($packets);
 
@@ -512,6 +505,8 @@ class GameQ
             [$this->query, 'getResponses'],
             [$sockets, $this->timeout, $this->stream_timeout]
         );
+
+        $responses = $this->doQueryRetries($sockets, $responses);
 
         // Iterate over the responses
         foreach ($responses as $socket_id => $response) {
@@ -540,6 +535,64 @@ class GameQ
         }
 
         unset($sockets);
+    }
+
+    /**
+     * Retry protocol-selected packets once, preserving sockets and prior responses.
+     *
+     * @param array $sockets
+     * @param array $responses
+     * @return array
+     * @throws \Exception
+     */
+    protected function doQueryRetries(array $sockets, array $responses)
+    {
+        $retry_sockets = [];
+        foreach ($sockets as $socket_id => $socket_data) {
+            $server = $this->servers[$socket_data['server_id']];
+            $packets = $server->protocol()->getRetryPackets(
+                isset($responses[$socket_id]) ? $responses[$socket_id] : []
+            );
+            if (empty($packets)) {
+                continue;
+            }
+            try {
+                $this->writePackets($socket_data['socket'], $packets);
+                $retry_sockets[$socket_id] = $socket_data;
+            } catch (QueryException $exception) {
+                if ($this->debug) {
+                    throw new \Exception($exception->getMessage(), $exception->getCode(), $exception);
+                }
+            }
+        }
+        if (empty($retry_sockets)) {
+            return $responses;
+        }
+        $retries = call_user_func_array(
+            [$this->query, 'getResponses'],
+            [$retry_sockets, $this->timeout, $this->stream_timeout]
+        );
+        foreach ($retries as $socket_id => $response) {
+            $responses[$socket_id] = array_merge(
+                isset($responses[$socket_id]) ? $responses[$socket_id] : [],
+                $response
+            );
+        }
+
+        return $responses;
+    }
+
+    /**
+     * @param \GameQ\Query\Core $socket
+     * @param array $packets
+     * @throws \GameQ\Exception\Query
+     */
+    protected function writePackets(Query\Core $socket, array $packets)
+    {
+        foreach ($packets as $packet) {
+            $socket->write($packet);
+            usleep($this->write_wait);
+        }
     }
 
     /**

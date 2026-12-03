@@ -468,6 +468,20 @@ abstract class Protocol
     }
 
     /**
+     * Return packets to retry once after the initial query responses.
+     *
+     * @codeCoverageIgnore
+     * @SuppressWarnings(PHPMD.UnusedFormalParameter)
+     *
+     * @param array $responses
+     * @return array
+     */
+    public function getRetryPackets(array $responses = [])
+    {
+        return [];
+    }
+
+    /**
      * Method called to process query response data.  Each extending class has to have one of these functions.
      *
      * @return mixed

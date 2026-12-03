@@ -183,38 +183,7 @@ class Source extends Protocol
         // Will hold the results when complete
         $results = [];
 
-        // Holds sorted response packets
-        $packets = [];
-
-        // We need to pre-sort these for split packets so we can do extra work where needed
-        foreach ($this->packets_response as $response) {
-            $buffer = new Buffer($response);
-
-            // Get the header of packet (long)
-            $header = $buffer->readInt32Signed();
-
-            // Single packet
-            if ($header == -1) {
-                // We need to peek and see what kind of engine this is for later processing
-                if ($buffer->lookAhead(1) == "\x6d") {
-                    $this->source_engine = self::GOLDSOURCE_ENGINE;
-                }
-
-                $packets[] = $buffer->getBuffer();
-                continue;
-            } else {
-                // Split packet
-
-                // Packet Id (long)
-                $packet_id = $buffer->readInt32Signed() + 10;
-
-                // Add the buffer to the packet as another array
-                $packets[$packet_id][] = $buffer->getBuffer();
-            }
-        }
-
-        // Free up memory
-        unset($response, $packet_id, $buffer, $header);
+        $packets = $this->responsePackets($this->packets_response);
 
         // Now that we have the packets sorted we need to iterate and process them
         foreach ($packets as $packet_id => $packet) {
@@ -248,7 +217,68 @@ class Source extends Protocol
         return $results;
     }
 
+    /**
+     * Retry plain INFO when a server rejects the optional challenge suffix.
+     * Player and rule responses already received remain available for parsing.
+     *
+     * @param array $responses
+     * @return array
+     */
+    public function getRetryPackets(array $responses = [])
+    {
+        if (!isset($this->packets[self::PACKET_DETAILS])
+            || strpos($this->packets[self::PACKET_DETAILS], self::A2S_INFO_REQUEST) !== 0
+            || strlen($this->packets[self::PACKET_DETAILS]) !== strlen(self::A2S_INFO_REQUEST) + 4
+        ) {
+            return [];
+        }
+
+        $protocol = clone $this;
+        try {
+            foreach ($protocol->responsePackets($responses) as $packet_id => $packet) {
+                if (is_array($packet)) {
+                    $packet = $protocol->processPackets($packet_id, $packet);
+                }
+                if (in_array(substr($packet, 0, 1), ["\x49", "\x6d", "\x41"], true)) {
+                    return [];
+                }
+            }
+        } catch (Exception $exception) {
+            // Normal parsing still reports malformed responses using the existing debug/offline handling.
+            return [];
+        }
+
+        return [self::PACKET_DETAILS => self::A2S_INFO_REQUEST];
+    }
+
     // Internal methods
+
+    /**
+     * Sort single and split responses using the same framing for parsing and retries.
+     *
+     * @param array $responses
+     * @return array
+     * @throws \GameQ\Exception\Protocol
+     */
+    protected function responsePackets(array $responses)
+    {
+        $packets = [];
+        foreach ($responses as $response) {
+            $buffer = new Buffer($response);
+            $header = $buffer->readInt32Signed();
+            if ($header == -1) {
+                if ($buffer->lookAhead(1) == "\x6d") {
+                    $this->source_engine = self::GOLDSOURCE_ENGINE;
+                }
+                $packets[] = $buffer->getBuffer();
+                continue;
+            }
+            $packet_id = $buffer->readInt32Signed() + 10;
+            $packets[$packet_id][] = $buffer->getBuffer();
+        }
+
+        return $packets;
+    }
 
     /**
      * Process the split packets and decompress if necessary

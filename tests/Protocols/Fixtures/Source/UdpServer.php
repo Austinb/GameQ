@@ -1,10 +1,11 @@
 <?php
 /**
  * Local A2S fixture. Either ignores preliminary challenges and accepts plain
- * INFO, or supplies a challenge and requires it on subsequent queries.
+ * INFO, supplies a challenge and requires it, or reproduces Reunion's rejection
+ * of challenged INFO while still accepting authenticated player/rule queries.
  */
 
-if (!isset($argv[1], $argv[2]) || !in_array($argv[1], ['no-challenge', 'challenge'], true)) {
+if (!isset($argv[1], $argv[2]) || !in_array($argv[1], ['no-challenge', 'challenge', 'reunion', 'no-info'], true)) {
     fwrite(STDERR, "Expected an A2S fixture mode and a base64 challenge.\n");
     exit(1);
 }
@@ -30,19 +31,19 @@ $infoResponse = "\xFF\xFF\xFF\xFFI\x11A2S fixture\x00de_dust2\x00cstrike\x00Coun
 while (($request = stream_socket_recvfrom($server, 1400, 0, $peer)) !== false && $request !== '') {
     $response = '';
     if ($request === "\xFF\xFF\xFF\xFF\x56\x00\x00\x00\x00") {
-        if ($argv[1] === 'challenge') {
+        if ($argv[1] !== 'no-challenge') {
             $response = "\xFF\xFF\xFF\xFF\x41" . $challenge;
         }
     } elseif (substr($request, 0, strlen($info)) === $info) {
         echo base64_encode($request), "\n";
         flush();
         $expected = $argv[1] === 'challenge' ? $info . $challenge : $info;
-        if ($request === $expected) {
+        if ($argv[1] !== 'no-info' && $request === $expected) {
             $response = $infoResponse;
         }
-    } elseif ($argv[1] === 'challenge' && $request === "\xFF\xFF\xFF\xFF\x55" . $challenge) {
+    } elseif ($argv[1] !== 'no-challenge' && $request === "\xFF\xFF\xFF\xFF\x55" . $challenge) {
         $response = "\xFF\xFF\xFF\xFF\x44\x01\x00Fixture Player\x00" . pack('V', 0) . "\x00\x00\x48\x41";
-    } elseif ($argv[1] === 'challenge' && $request === "\xFF\xFF\xFF\xFF\x56" . $challenge) {
+    } elseif ($argv[1] !== 'no-challenge' && $request === "\xFF\xFF\xFF\xFF\x56" . $challenge) {
         $response = "\xFF\xFF\xFF\xFF\x45\x00\x00";
     }
 

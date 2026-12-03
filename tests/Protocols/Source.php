@@ -125,9 +125,12 @@ class Source extends Base
      */
     public function testInfoQueryChallengeHandling($mode)
     {
+        if (DIRECTORY_SEPARATOR !== '/') {
+            $this->markTestSkipped('The local UDP fixture requires a POSIX shell.');
+        }
         $challenge = "\x01%s\x04";
         $process = proc_open(
-            escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/Fixtures/Source/UdpServer.php')
+            'exec ' . escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/Fixtures/Source/UdpServer.php')
             . ' ' . escapeshellarg($mode) . ' ' . escapeshellarg(base64_encode($challenge)),
             [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
             $pipes
@@ -150,16 +153,29 @@ class Source extends Base
             $results = $gameq->process();
 
             $expected = "\xFF\xFF\xFF\xFF\x54Source Engine Query\x00";
-            if ($mode === 'challenge') {
+            if ($mode !== 'no-challenge') {
                 $expected .= $challenge;
             }
             $request = base64_decode(trim((string)fgets($pipes[1])), true);
             $this->assertSame($expected, $request);
+            if ($mode === 'reunion' || $mode === 'no-info') {
+                $read = [$pipes[1]];
+                $write = $except = null;
+                $this->assertSame(1, stream_select($read, $write, $except, 1), 'Expected a plain INFO retry.');
+                $retry = base64_decode(trim((string)fgets($pipes[1])), true);
+                $this->assertSame("\xFF\xFF\xFF\xFF\x54Source Engine Query\x00", $retry);
+            }
+            stream_set_blocking($pipes[1], false);
+            $this->assertSame('', stream_get_contents($pipes[1]), 'INFO must not be retried more than once.');
             $this->assertTrue($results['fixture']['gq_online']);
-            $this->assertSame('A2S fixture', $results['fixture']['hostname']);
+            if ($mode === 'no-info') {
+                $this->assertArrayNotHasKey('hostname', $results['fixture']);
+            } else {
+                $this->assertSame('A2S fixture', $results['fixture']['hostname']);
+            }
             $this->assertSame(1, $results['fixture']['num_players']);
 
-            if ($mode === 'challenge') {
+            if ($mode !== 'no-challenge') {
                 $this->assertCount(1, $results['fixture']['players']);
                 $this->assertSame(0, $results['fixture']['num_rules']);
             } else {
@@ -179,7 +195,57 @@ class Source extends Base
         return [
             'preliminary challenge unanswered' => ['no-challenge'],
             'authenticated INFO required' => ['challenge'],
+            'Reunion rejects challenged INFO' => ['reunion'],
+            'INFO retries are bounded' => ['no-info'],
         ];
+    }
+
+    /**
+     * @dataProvider infoResponseFraming
+     */
+    public function testInfoRetryRespectsResponseFraming($protocol_class, array $responses)
+    {
+        $protocol = new $protocol_class();
+        $protocol->challengeParseAndApply(new \GameQ\Buffer("\xFF\xFF\xFF\xFF\x41\x01%s\x04"));
+        $packets = $protocol->getPacket();
+        $this->assertSame([], $protocol->getRetryPackets($responses));
+        $this->assertSame($packets, $protocol->getPacket());
+        $protocol->packetResponse($responses);
+        $result = $protocol->processResponse();
+        $this->assertSame('A2S fixture', $result['hostname']);
+    }
+
+    public function infoResponseFraming()
+    {
+        $header = "\xFF\xFF\xFF\xFF";
+        $info = $header . "I\x11A2S fixture\x00de_dust2\x00cstrike\x00Counter-Strike\x00"
+            . pack('vCCC', 10, 1, 16, 0) . "dw\x00\x01v\x00";
+        $gold = $header . "m127.0.0.1:27015\x00A2S fixture\x00de_dust2\x00cstrike\x00Counter-Strike\x00"
+            . pack('CCC', 1, 16, 48) . "dw\x00\x00\x01\x00";
+        $split = "\xFE\xFF\xFF\xFF" . pack('V', 1);
+
+        return [
+            'single Source INFO' => [\GameQ\Protocols\Source::class, [$info]],
+            'single GoldSource INFO' => [\GameQ\Protocols\Cs16::class, [$gold]],
+            'split Source INFO' => [\GameQ\Protocols\Source::class, [
+                $split . "\x02\x00" . pack('v', 1248) . substr($info, 0, 30),
+                $split . "\x02\x01" . pack('v', 1248) . substr($info, 30),
+            ]],
+            'split GoldSource INFO' => [\GameQ\Protocols\Cs16::class, [
+                $split . "\x02" . substr($gold, 0, 30),
+                $split . "\x12" . substr($gold, 30),
+            ]],
+        ];
+    }
+
+    public function testMalformedRepliesKeepParseErrors()
+    {
+        $this->stub->challengeParseAndApply(new \GameQ\Buffer("\xFF\xFF\xFF\xFF\x41\x01%s\x04"));
+        $responses = ["\xFF\xFF"];
+        $this->assertSame([], $this->stub->getRetryPackets($responses));
+        $this->stub->packetResponse($responses);
+        $this->expectException(\GameQ\Exception\Protocol::class);
+        $this->stub->processResponse();
     }
 
     /**
