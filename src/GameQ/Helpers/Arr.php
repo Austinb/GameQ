@@ -43,35 +43,26 @@ class Arr
      */
     public static function recursively(array $data, Closure $callback)
     {
-        // Initialize the RecursiveArrayIterator for the provided data
-        $arrayIterator = new RecursiveArrayIterator($data);
+        $walk = function (&$array) use ($callback, &$walk) {
+            $iterator = new RecursiveArrayIterator($array);
 
-        // Configure the Iterator for the RecursiveIterator
-        $recursiveIterator = new RecursiveIteratorIterator($arrayIterator);
-
-        // Traverse the provided data
-        foreach ($recursiveIterator as $key => $value) {
-            // Get the current sub iterator with Type hinting
-            /** @var RecursiveArrayIterator */
-            $subIterator = $recursiveIterator->getSubIterator();
-
-            // Wrap the implementation to handle PHP < 8.1 behaviour
-            static::handleArrayIteratorCopyOrReference(
-                $data,
-                $recursiveIterator,
-                $subIterator,
-                function () use ($callback, &$value, $key, $subIterator) {
-                    // Execute the callback
-                    $callback($value, $key, $subIterator);
-
-                    // Update the modified value
-                    $subIterator->offsetSet($key, $value);
+            foreach ($array as $key => &$value) {
+                if (is_array($value)) {
+                    $walk($value);
+                    $iterator->offsetSet($key, $value);
+                    continue;
                 }
-            );
-        }
 
-        // Return the processed data
-        return static::getArrayIteratorCopyOrReference($data, $arrayIterator);
+                $callback($value, $key, $iterator);
+                $iterator->offsetSet($key, $value);
+            }
+
+            $array = $iterator->getArrayCopy();
+        };
+
+        $walk($data);
+
+        return $data;
     }
 
     /**

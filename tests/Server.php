@@ -216,4 +216,30 @@ class Server extends TestBase
 
         $this->assertEquals($query_port, $server->port_query);
     }
+
+    /**
+     * Test that a protocol join link is formatted with the server address
+     */
+    public function testGetJoinLink()
+    {
+        $server = new \GameQ\Server([
+            \GameQ\Server::SERVER_HOST => '127.0.0.1:27015',
+            \GameQ\Server::SERVER_TYPE => 'source',
+        ]);
+
+        $this->assertSame('steam://connect/127.0.0.1:27015/', $server->getJoinLink());
+    }
+
+    /**
+     * Test that protocols without a join link return null
+     */
+    public function testGetJoinLinkWithoutTemplate()
+    {
+        $server = new \GameQ\Server([
+            \GameQ\Server::SERVER_HOST => '127.0.0.1:27015',
+            \GameQ\Server::SERVER_TYPE => 'quake3',
+        ]);
+
+        $this->assertNull($server->getJoinLink());
+    }
 }
