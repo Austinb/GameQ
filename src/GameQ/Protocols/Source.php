@@ -39,6 +39,8 @@ class Source extends Protocol
     const SOURCE_ENGINE = 0,
         GOLDSOURCE_ENGINE = 1;
 
+    const A2S_INFO_REQUEST = "\xFF\xFF\xFF\xFF\x54Source Engine Query\x00";
+
     /**
      * Array of packets we want to look up.
      * Each key should correspond to a defined method in this or a parent class
@@ -47,7 +49,7 @@ class Source extends Protocol
      */
     protected $packets = [
         self::PACKET_CHALLENGE => "\xFF\xFF\xFF\xFF\x56\x00\x00\x00\x00",
-        self::PACKET_DETAILS   => "\xFF\xFF\xFF\xFFTSource Engine Query\x00%s",
+        self::PACKET_DETAILS   => self::A2S_INFO_REQUEST . '%s',
         self::PACKET_PLAYERS   => "\xFF\xFF\xFF\xFF\x55%s",
         self::PACKET_RULES     => "\xFF\xFF\xFF\xFF\x56%s",
     ];
@@ -124,6 +126,31 @@ class Source extends Protocol
             'time'  => 'time',
         ],
     ];
+
+    /**
+     * Render outgoing queries without changing the stored challenge templates.
+     * If no challenge was received, only INFO can be sent without a token.
+     *
+     * @param array|string $type
+     * @return array|string
+     */
+    public function getPacket($type = [])
+    {
+        $packets = parent::getPacket($type);
+        if ($type === '!' . self::PACKET_CHALLENGE
+            && isset($packets[self::PACKET_DETAILS])
+            && $packets[self::PACKET_DETAILS] === self::A2S_INFO_REQUEST . '%s'
+        ) {
+            $packets[self::PACKET_DETAILS] = self::A2S_INFO_REQUEST;
+            foreach ([self::PACKET_PLAYERS, self::PACKET_RULES] as $packet_type) {
+                if (isset($packets[$packet_type]) && strpos($packets[$packet_type], '%s') !== false) {
+                    unset($packets[$packet_type]);
+                }
+            }
+        }
+
+        return $packets;
+    }
 
     /**
      * Parse the challenge response and apply it to all the packet types
