@@ -157,43 +157,57 @@ class Rust extends Source
         ];
 
         foreach ($keywords as $gametag) {
-            $parsed = false;
             $gametag = trim(strtolower($gametag));
             if ($gametag === '') {
                 continue;
             }
             if (in_array($gametag, $this->server_tags)) {
-                $parsed = true;
                 $result['server.tags'][] = $gametag;
-            } elseif (in_array($gametag, $this->region_tags)) {
-                $parsed = true;
+                continue;
+            }
+            if (in_array($gametag, $this->region_tags)) {
                 $result['region'] = strtoupper($gametag);
-            } else {
-                foreach ($this->server_keywords as $server_keyword => $pattern) {
-                    if (preg_match('/^' . $server_keyword . '(' . $pattern . ')$/D', $gametag, $matches)) {
-                        $value = $matches[1];
-                        if (in_array($server_keyword, ['cp', 'mp'], true)) {
-                            $number = ltrim($value, '0');
-                            $maximum = (string)PHP_INT_MAX;
-                            // Compare decimal strings to avoid overflow during validation.
-                            if (strlen($number) > strlen($maximum)
-                                || (strlen($number) === strlen($maximum) && strcmp($number, $maximum) > 0)
-                            ) {
-                                break;
-                            }
-                        }
-                        $parsed = true;
-                        $result['server.keywords'][$server_keyword] = $value === '' ? true : $value;
-                        break;
-                    }
-                }
+                continue;
             }
 
-            if (!$parsed) {
+            $keyword = $this->parseServerKeyword($gametag);
+            if (empty($keyword)) {
                 $result['unhandled.tags'][] = $gametag;
+            } else {
+                $result['server.keywords'] = array_merge($result['server.keywords'], $keyword);
             }
         }
 
         return $result;
+    }
+
+    /**
+     * Parse and validate one normalized server keyword.
+     *
+     * @param string $gametag
+     * @return array
+     */
+    protected function parseServerKeyword($gametag)
+    {
+        foreach ($this->server_keywords as $server_keyword => $pattern) {
+            if (!preg_match('/^' . $server_keyword . '(' . $pattern . ')$/D', $gametag, $matches)) {
+                continue;
+            }
+            $value = $matches[1];
+            if (in_array($server_keyword, ['cp', 'mp'], true)) {
+                $number = ltrim($value, '0');
+                $maximum = (string)PHP_INT_MAX;
+                // Compare decimal strings to avoid overflow during validation.
+                if (strlen($number) > strlen($maximum)
+                    || (strlen($number) === strlen($maximum) && strcmp($number, $maximum) > 0)
+                ) {
+                    return [];
+                }
+            }
+
+            return [$server_keyword => $value === '' ? true : $value];
+        }
+
+        return [];
     }
 }
