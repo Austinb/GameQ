@@ -468,6 +468,31 @@ abstract class Protocol
     }
 
     /**
+     * Select one follow-up batch from the initial replies; an empty array sends nothing.
+     *
+     * @SuppressWarnings(PHPMD.UnusedFormalParameter)
+     *
+     * @param array $responses
+     * @return array
+     */
+    public function getFollowUpPackets(array $responses = [])
+    {
+        return [];
+    }
+
+    /**
+     * Remove initial control replies consumed by a successfully sent follow-up.
+     * Leave other replies available for normal parsing.
+     *
+     * @param array $responses
+     * @return array
+     */
+    public function filterConsumedResponses(array $responses)
+    {
+        return $responses;
+    }
+
+    /**
      * Method called to process query response data.  Each extending class has to have one of these functions.
      *
      * @return mixed

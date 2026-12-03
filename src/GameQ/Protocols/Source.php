@@ -49,7 +49,7 @@ class Source extends Protocol
      */
     protected $packets = [
         self::PACKET_CHALLENGE => "\xFF\xFF\xFF\xFF\x56\x00\x00\x00\x00",
-        self::PACKET_DETAILS   => self::A2S_INFO_REQUEST . '%s',
+        self::PACKET_DETAILS   => self::A2S_INFO_REQUEST,
         self::PACKET_PLAYERS   => "\xFF\xFF\xFF\xFF\x55%s",
         self::PACKET_RULES     => "\xFF\xFF\xFF\xFF\x56%s",
     ];
@@ -128,8 +128,8 @@ class Source extends Protocol
     ];
 
     /**
-     * Render outgoing queries without changing the stored challenge templates.
-     * If no challenge was received, only INFO can be sent without a token.
+     * Skip unresolved player/rule requests without changing the stored templates.
+     * INFO negotiates its own challenge independently.
      *
      * @param array|string $type
      * @return array|string
@@ -137,13 +137,10 @@ class Source extends Protocol
     public function getPacket($type = [])
     {
         $packets = parent::getPacket($type);
-        if ($type === '!' . self::PACKET_CHALLENGE
-            && isset($packets[self::PACKET_DETAILS])
-            && $packets[self::PACKET_DETAILS] === self::A2S_INFO_REQUEST . '%s'
-        ) {
-            $packets[self::PACKET_DETAILS] = self::A2S_INFO_REQUEST;
+        if ($type === '!' . self::PACKET_CHALLENGE) {
             foreach ([self::PACKET_PLAYERS, self::PACKET_RULES] as $packet_type) {
-                if (isset($packets[$packet_type]) && strpos($packets[$packet_type], '%s') !== false) {
+                // A valid binary token may itself contain "%s"; match only an unresolved placeholder.
+                if (isset($packets[$packet_type]) && substr($packets[$packet_type], 5) === '%s') {
                     unset($packets[$packet_type]);
                 }
             }
@@ -153,7 +150,7 @@ class Source extends Protocol
     }
 
     /**
-     * Parse the challenge response and apply it to all the packet types
+     * Apply the preliminary challenge to player and rule requests, leaving INFO unchanged.
      *
      * @param \GameQ\Buffer $challenge_buffer
      * @return bool
@@ -183,38 +180,7 @@ class Source extends Protocol
         // Will hold the results when complete
         $results = [];
 
-        // Holds sorted response packets
-        $packets = [];
-
-        // We need to pre-sort these for split packets so we can do extra work where needed
-        foreach ($this->packets_response as $response) {
-            $buffer = new Buffer($response);
-
-            // Get the header of packet (long)
-            $header = $buffer->readInt32Signed();
-
-            // Single packet
-            if ($header == -1) {
-                // We need to peek and see what kind of engine this is for later processing
-                if ($buffer->lookAhead(1) == "\x6d") {
-                    $this->source_engine = self::GOLDSOURCE_ENGINE;
-                }
-
-                $packets[] = $buffer->getBuffer();
-                continue;
-            } else {
-                // Split packet
-
-                // Packet Id (long)
-                $packet_id = $buffer->readInt32Signed() + 10;
-
-                // Add the buffer to the packet as another array
-                $packets[$packet_id][] = $buffer->getBuffer();
-            }
-        }
-
-        // Free up memory
-        unset($response, $packet_id, $buffer, $header);
+        $packets = $this->groupResponsePackets($this->packets_response);
 
         // Now that we have the packets sorted we need to iterate and process them
         foreach ($packets as $packet_id => $packet) {
@@ -248,7 +214,88 @@ class Source extends Protocol
         return $results;
     }
 
+    /**
+     * Authenticate INFO only when explicitly challenged, using the INFO reply's token.
+     *
+     * @param array $responses
+     * @return array
+     */
+    public function getFollowUpPackets(array $responses = [])
+    {
+        if (!isset($this->packets[self::PACKET_DETAILS])
+            || $this->packets[self::PACKET_DETAILS] !== self::A2S_INFO_REQUEST
+        ) {
+            return [];
+        }
+
+        $follow_up_packets = [];
+        // Engine detection during inspection must not change the normal parser's state.
+        $protocol = clone $this;
+        try {
+            foreach ($protocol->groupResponsePackets($responses) as $packet_id => $packet) {
+                if (is_array($packet)) {
+                    $packet = $protocol->processPackets($packet_id, $packet);
+                }
+                if (in_array(substr($packet, 0, 1), ["\x49", "\x6d"], true)) {
+                    return [];
+                }
+                if (strlen($packet) === 5 && substr($packet, 0, 1) === "\x41") {
+                    $follow_up_packets = [self::PACKET_DETAILS => self::A2S_INFO_REQUEST . substr($packet, 1)];
+                }
+            }
+        } catch (Exception $exception) {
+            // Normal parsing still reports malformed responses using the existing debug/offline handling.
+            return [];
+        }
+
+        return $follow_up_packets;
+    }
+
+    /**
+     * Remove the challenge control replies consumed by the INFO follow-up.
+     *
+     * @param array $responses
+     * @return array
+     */
+    public function filterConsumedResponses(array $responses)
+    {
+        foreach ($responses as $key => $response) {
+            if (strlen($response) === 9 && substr($response, 0, 5) === "\xFF\xFF\xFF\xFF\x41") {
+                unset($responses[$key]);
+            }
+        }
+
+        return array_values($responses);
+    }
+
     // Internal methods
+
+    /**
+     * Group single and split replies for parsing and INFO handshake inspection.
+     *
+     * @param array $responses
+     * @return array
+     * @throws \GameQ\Exception\Protocol
+     */
+    protected function groupResponsePackets(array $responses)
+    {
+        $packets = [];
+        foreach ($responses as $response) {
+            $buffer = new Buffer($response);
+            $header = $buffer->readInt32Signed();
+            if ($header == -1) {
+                if ($buffer->lookAhead(1) == "\x6d") {
+                    $this->source_engine = self::GOLDSOURCE_ENGINE;
+                }
+                $packets[] = $buffer->getBuffer();
+                continue;
+            }
+            $packet_id = $buffer->readInt32Signed() + 10;
+            $packets[$packet_id][] = $buffer->getBuffer();
+        }
+
+        return $packets;
+    }
 
     /**
      * Process the split packets and decompress if necessary

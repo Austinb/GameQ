@@ -478,14 +478,7 @@ class GameQ
             }
 
             try {
-                // Iterate over all the packets we need to send
-                foreach ($packets as $packet_data) {
-                    // Now write the packet to the socket.
-                    $socket->write($packet_data);
-
-                    // Let's sleep shortly so we are not hammering out calls rapid fire style
-                    usleep($this->write_wait);
-                }
+                $this->writePackets($socket, $packets);
 
                 unset($packets);
 
@@ -512,6 +505,8 @@ class GameQ
             [$this->query, 'getResponses'],
             [$sockets, $this->timeout, $this->stream_timeout]
         );
+
+        $responses = $this->doQueryFollowUps($sockets, $responses);
 
         // Iterate over the responses
         foreach ($responses as $socket_id => $response) {
@@ -540,6 +535,64 @@ class GameQ
         }
 
         unset($sockets);
+    }
+
+    /**
+     * Send one response-driven follow-up batch, preserving sockets and prior responses.
+     *
+     * @param array $sockets
+     * @param array $responses
+     * @return array
+     * @throws \Exception
+     */
+    protected function doQueryFollowUps(array $sockets, array $responses)
+    {
+        $follow_up_sockets = [];
+        foreach ($sockets as $socket_id => $socket_data) {
+            $server = $this->servers[$socket_data['server_id']];
+            $initial_responses = isset($responses[$socket_id]) ? $responses[$socket_id] : [];
+            $follow_up_packets = $server->protocol()->getFollowUpPackets($initial_responses);
+            if (empty($follow_up_packets)) {
+                continue;
+            }
+            try {
+                $this->writePackets($socket_data['socket'], $follow_up_packets);
+                $follow_up_sockets[$socket_id] = $socket_data;
+                $responses[$socket_id] = $server->protocol()->filterConsumedResponses($initial_responses);
+            } catch (QueryException $exception) {
+                if ($this->debug) {
+                    throw new \Exception($exception->getMessage(), $exception->getCode(), $exception);
+                }
+            }
+        }
+        if (empty($follow_up_sockets)) {
+            return $responses;
+        }
+        $follow_up_responses = call_user_func_array(
+            [$this->query, 'getResponses'],
+            [$follow_up_sockets, $this->timeout, $this->stream_timeout]
+        );
+        foreach ($follow_up_responses as $socket_id => $socket_responses) {
+            $responses[$socket_id] = array_merge(
+                isset($responses[$socket_id]) ? $responses[$socket_id] : [],
+                $socket_responses
+            );
+        }
+
+        return $responses;
+    }
+
+    /**
+     * @param object $socket Query backend exposing write().
+     * @param array $packets
+     * @throws \GameQ\Exception\Query
+     */
+    protected function writePackets($socket, array $packets)
+    {
+        foreach ($packets as $packet) {
+            $socket->write($packet);
+            usleep($this->write_wait);
+        }
     }
 
     /**

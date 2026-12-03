@@ -258,4 +258,56 @@ class GameQ extends TestBase
 
         $this->assertEquals($fakeResults, $testResult);
     }
+
+    /**
+     * @dataProvider queryBackends
+     */
+    public function testNonSourceQueryCompatibility($backend_class)
+    {
+        $this->stub->addServer(['type' => 'quake3', 'host' => '127.0.0.1:27960']);
+        $servers = $this->stub->getServers();
+        $server = reset($servers);
+        $stream = fopen('php://memory', 'r+');
+        $this->assertTrue(is_resource($stream));
+        $response = "\xFF\xFF\xFF\xFFstatusResponse\n\\sv_hostname\\fixture\\mapname\\q3dm1\n";
+        $writes = [];
+        $reads = 0;
+        $backend = $this->getMockBuilder($backend_class)
+            ->setMethods(['set', 'get', 'write', 'getResponses', 'close'])
+            ->getMock();
+        $backend->method('get')->willReturn($stream);
+        $backend->method('write')->willReturnCallback(function ($packet) use (&$writes) {
+            $writes[] = $packet;
+            return strlen($packet);
+        });
+        $backend->method('getResponses')->willReturnCallback(function () use (&$reads, $stream, $response) {
+            ++$reads;
+            return [(int)$stream => [$response]];
+        });
+        $reflection = new \ReflectionClass($this->stub);
+        $property = $reflection->getProperty('query');
+        $property->setAccessible(true);
+        $property->setValue($this->stub, $backend);
+        $method = $reflection->getMethod('doQueries');
+        $method->setAccessible(true);
+
+        try {
+            $method->invoke($this->stub);
+            $this->assertSame(array_values($server->protocol()->getPacket('!challenge')), $writes);
+            $this->assertSame(1, $reads, 'Non-Source protocols must not add a follow-up read round.');
+            $this->assertSame([$response], $server->protocol()->packetResponse());
+            $result = $server->protocol()->processResponse();
+            $this->assertSame('fixture', $result['sv_hostname']);
+        } finally {
+            fclose($stream);
+        }
+    }
+
+    public function queryBackends()
+    {
+        return [
+            'native Core backend' => [\GameQ\Query\Native::class],
+            'custom duck-typed backend' => [\stdClass::class],
+        ];
+    }
 }
