@@ -363,9 +363,6 @@ class Source extends Protocol
                         // @codeCoverageIgnoreEnd
                     }
                 } else {
-                    // Get the packet length (short), burn it
-                    $buffer->readInt16Signed();
-
                     // Grab the rest of the buffer as a result
                     $result = $buffer->getBuffer();
                 }
@@ -382,6 +379,18 @@ class Source extends Protocol
 
         // Sort the packets by packet number
         ksort($packs);
+
+        // Legacy Source omits the size field. Detect it from fragment zero, not arrival order.
+        if ($this->source_engine == self::SOURCE_ENGINE
+            && !($packet_id & 0x80000000)
+            && substr(reset($packs), 0, 4) !== "\xFF\xFF\xFF\xFF"
+        ) {
+            foreach ($packs as $packet_number => $packet) {
+                $buffer = new Buffer($packet);
+                $buffer->readInt16Signed();
+                $packs[$packet_number] = $buffer->getBuffer();
+            }
+        }
 
         // The response header belongs to fragment zero, not the first datagram received.
         $buffer = new Buffer(implode("", $packs));

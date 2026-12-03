@@ -49,7 +49,8 @@ do not trigger another request. If the preliminary challenge goes unanswered, pl
 requiring its token are skipped, but INFO can still be queried.
 
 Split Source and GoldSource responses are reassembled in fragment order before their response header is removed,
-so out-of-order UDP delivery does not corrupt parsing.
+so out-of-order UDP delivery does not corrupt parsing. Uncompressed Source replies support both legacy split
+headers (such as Dark Messiah) and newer headers containing a packet-size field.
 
 Need more? See the [Examples](https://github.com/Austinb/GameQ/wiki/Examples-v3) as well as the [Documentation](https://austinb.github.io/GameQ/api/).
 

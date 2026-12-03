@@ -254,6 +254,10 @@ class Source extends Base
                 $split . "\x02\x00" . pack('v', 1248) . substr($info, 0, 30),
                 $split . "\x02\x01" . pack('v', 1248) . substr($info, 30),
             ]],
+            'split Source 2006 INFO' => [\GameQ\Protocols\Source::class, [
+                $split . "\x02\x00" . substr($info, 0, 30),
+                $split . "\x02\x01" . substr($info, 30),
+            ]],
             'split GoldSource INFO' => [\GameQ\Protocols\Cs16::class, [
                 $split . "\x02" . substr($gold, 0, 30),
                 $split . "\x12" . substr($gold, 30),
@@ -281,9 +285,11 @@ class Source extends Base
         $chunks = [substr($payload, 0, 16), substr($payload, 16, -2), substr($payload, -2)];
         $header = "\xFE\xFF\xFF\xFF" . pack('V', 1);
         $source = [];
+        $legacy_source = [];
         $gold = [];
         foreach ($chunks as $index => $chunk) {
             $source[] = $header . "\x03" . chr($index) . pack('v', 1248) . $chunk;
+            $legacy_source[] = $header . "\x03" . chr($index) . $chunk;
             $gold[] = $header . chr(($index << 4) | 3) . $chunk;
         }
 
@@ -296,6 +302,10 @@ class Source extends Base
             $cases['Source ' . $name] = [
                 \GameQ\Protocols\Source::class,
                 [$source[$order[0]], $source[$order[1]], $source[$order[2]]],
+            ];
+            $cases['Source 2006 ' . $name] = [
+                \GameQ\Protocols\Source::class,
+                [$legacy_source[$order[0]], $legacy_source[$order[1]], $legacy_source[$order[2]]],
             ];
             $cases['GoldSource ' . $name] = [
                 \GameQ\Protocols\Cs16::class,
