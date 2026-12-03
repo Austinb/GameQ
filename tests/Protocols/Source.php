@@ -153,15 +153,12 @@ class Source extends Base
             ]);
             $results = $gameq->process();
 
-            $plain_info = "\xFF\xFF\xFF\xFF\x54Source Engine Query\x00";
-            $request = base64_decode($this->readFixtureLine($pipes[1]), true);
-            $this->assertSame($plain_info, $request);
-            if ($expected['follow_up']) {
+            foreach ($expected['requests'] as $expected_request) {
                 $request = base64_decode($this->readFixtureLine($pipes[1]), true);
-                $this->assertSame($plain_info . "\x05%s\x08", $request, 'Use the INFO token, not the RULES token.');
+                $this->assertSame($expected_request, $request, 'Unexpected A2S request or challenge token.');
             }
             stream_set_blocking($pipes[1], false);
-            $this->assertSame('', stream_get_contents($pipes[1]), 'Unexpected additional INFO request.');
+            $this->assertSame('', stream_get_contents($pipes[1]), 'Unexpected additional A2S request.');
             $this->assertSame($expected['online'], $results['fixture']['gq_online']);
             if (!$expected['online']) {
                 return;
@@ -200,7 +197,7 @@ class Source extends Base
     {
         $compressed = require __DIR__ . '/Fixtures/Source/CompressedRules.php';
 
-        return [
+        $cases = [
             'preliminary challenge unanswered' => [
                 'no-rules-challenge', ['follow_up' => false, 'has_info' => true, 'online' => true],
             ],
@@ -230,7 +227,49 @@ class Source extends Base
                 'compressed-rules-reordered',
                 ['follow_up' => false, 'has_info' => true, 'online' => true, 'rules' => $compressed['rules']],
             ],
+            'PLAYERS requires a replacement challenge' => [
+                'players-challenge',
+                ['follow_up' => false, 'has_info' => true, 'online' => true, 'rechallenge' => ['U']],
+            ],
+            'RULES requires a replacement challenge' => [
+                'rules-challenge',
+                ['follow_up' => false, 'has_info' => true, 'online' => true, 'rechallenge' => ['V']],
+            ],
+            'PLAYERS and RULES require a replacement challenge' => [
+                'players-rules-challenge',
+                ['follow_up' => false, 'has_info' => true, 'online' => true, 'rechallenge' => ['U', 'V']],
+            ],
+            'INFO and player/rule follow-ups share one round' => [
+                'all-queries-challenge',
+                ['follow_up' => true, 'has_info' => true, 'online' => true, 'rechallenge' => ['U', 'V']],
+            ],
+            'repeated PLAYERS challenges do not loop' => [
+                'repeated-players-challenge',
+                ['follow_up' => false, 'has_info' => true, 'online' => false, 'rechallenge' => ['U']],
+            ],
+            'repeated RULES challenges do not loop' => [
+                'repeated-rules-challenge',
+                ['follow_up' => false, 'has_info' => true, 'online' => false, 'rechallenge' => ['V']],
+            ],
         ];
+        $header = "\xFF\xFF\xFF\xFF";
+        foreach ($cases as $name => $case) {
+            list($mode, $expected) = $case;
+            $requests = [$header . "V\x00\x00\x00\x00", \GameQ\Protocols\Source::A2S_INFO_REQUEST];
+            if (!in_array($mode, ['no-rules-challenge', 'info-only-challenge'], true)) {
+                $requests[] = $header . "U\x01%s\x04";
+                $requests[] = $header . "V\x01%s\x04";
+            }
+            if ($expected['follow_up']) {
+                $requests[] = \GameQ\Protocols\Source::A2S_INFO_REQUEST . "\x05%s\x08";
+            }
+            foreach (isset($expected['rechallenge']) ? $expected['rechallenge'] : [] as $type) {
+                $requests[] = $header . $type . "\x05%s\x08";
+            }
+            $cases[$name][1]['requests'] = $requests;
+        }
+
+        return $cases;
     }
 
     protected function readFixtureLine($pipe)
@@ -253,7 +292,13 @@ class Source extends Base
         $protocol->challengeParseAndApply(new \GameQ\Buffer("\xFF\xFF\xFF\xFF\x41\x01%s\x04"));
         $packets = $protocol->getPacket();
         $challenge = "\xFF\xFF\xFF\xFF\x41\x05%s\x08";
-        $this->assertSame([], $protocol->getFollowUpPackets(array_merge([$challenge], $responses)));
+        $this->assertSame(
+            [
+                \GameQ\Protocol::PACKET_PLAYERS => "\xFF\xFF\xFF\xFFU\x05%s\x08",
+                \GameQ\Protocol::PACKET_RULES => "\xFF\xFF\xFF\xFFV\x05%s\x08",
+            ],
+            $protocol->getFollowUpPackets(array_merge([$challenge], $responses))
+        );
         $this->assertSame($packets, $protocol->getPacket());
         $protocol->packetResponse($responses);
         $result = $protocol->processResponse();

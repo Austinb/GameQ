@@ -1,6 +1,6 @@
 <?php
 /**
- * Local A2S fixture for INFO challenges, missing replies and compressed split RULES.
+ * Local A2S fixture for query challenges, missing replies and compressed split RULES.
  */
 
 if (!isset($argv[1], $argv[2])
@@ -10,6 +10,8 @@ if (!isset($argv[1], $argv[2])
             'no-rules-challenge', 'info-challenge', 'info-only-challenge', 'plain-info',
             'silent-info', 'silent-follow-up', 'repeated-info-challenge',
             'compressed-rules', 'compressed-rules-reordered',
+            'players-challenge', 'rules-challenge', 'players-rules-challenge', 'all-queries-challenge',
+            'repeated-players-challenge', 'repeated-rules-challenge',
         ],
         true
     )
@@ -37,9 +39,19 @@ $infoChallenge = "\x05%s\x08";
 $answersRulesChallenge = !in_array($mode, ['no-rules-challenge', 'info-only-challenge'], true);
 $requiresInfoChallenge = in_array(
     $mode,
-    ['info-challenge', 'info-only-challenge', 'silent-follow-up', 'repeated-info-challenge'],
+    ['info-challenge', 'info-only-challenge', 'silent-follow-up', 'repeated-info-challenge', 'all-queries-challenge'],
     true
 );
+$playerChallenge = in_array(
+    $mode,
+    ['players-challenge', 'players-rules-challenge', 'all-queries-challenge', 'repeated-players-challenge'],
+    true
+) ? $infoChallenge : $rulesChallenge;
+$ruleQueryChallenge = in_array(
+    $mode,
+    ['rules-challenge', 'players-rules-challenge', 'all-queries-challenge', 'repeated-rules-challenge'],
+    true
+) ? $infoChallenge : $rulesChallenge;
 $infoResponse = "\xFF\xFF\xFF\xFFI\x11A2S fixture\x00de_dust2\x00cstrike\x00Counter-Strike\x00"
     . pack('vCCC', 10, 1, 16, 0) . "dw\x00\x01" . "1.1.2.7/Stdio\x00";
 if (strpos($mode, 'compressed-rules') === 0) {
@@ -47,6 +59,8 @@ if (strpos($mode, 'compressed-rules') === 0) {
 }
 
 while (($request = stream_socket_recvfrom($server, 1400, 0, $peer)) !== false && $request !== '') {
+    echo base64_encode($request), "\n";
+    flush();
     $response = '';
     $responses = [];
     if ($request === "\xFF\xFF\xFF\xFF\x56\x00\x00\x00\x00") {
@@ -54,13 +68,11 @@ while (($request = stream_socket_recvfrom($server, 1400, 0, $peer)) !== false &&
             $response = "\xFF\xFF\xFF\xFF\x41" . $rulesChallenge;
         }
     } elseif (substr($request, 0, strlen($info)) === $info) {
-        echo base64_encode($request), "\n";
-        flush();
         if ($requiresInfoChallenge) {
             if ($request === $info) {
                 $response = "\xFF\xFF\xFF\xFF\x41" . $infoChallenge;
             } elseif ($request === $info . $infoChallenge
-                && in_array($mode, ['info-challenge', 'info-only-challenge'], true)
+                && in_array($mode, ['info-challenge', 'info-only-challenge', 'all-queries-challenge'], true)
             ) {
                 $response = $infoResponse;
             } elseif ($request === $info . $infoChallenge && $mode === 'repeated-info-challenge') {
@@ -69,10 +81,20 @@ while (($request = stream_socket_recvfrom($server, 1400, 0, $peer)) !== false &&
         } elseif ($mode !== 'silent-info' && $request === $info) {
             $response = $infoResponse;
         }
-    } elseif ($answersRulesChallenge && $request === "\xFF\xFF\xFF\xFF\x55" . $rulesChallenge) {
-        $response = "\xFF\xFF\xFF\xFF\x44\x01\x00Fixture Player\x00" . pack('V', 0) . "\x00\x00\x48\x41";
-    } elseif ($answersRulesChallenge && $request === "\xFF\xFF\xFF\xFF\x56" . $rulesChallenge) {
-        if (isset($compressedRules)) {
+    } elseif ($answersRulesChallenge && substr($request, 0, 5) === "\xFF\xFF\xFF\xFF\x55") {
+        if (substr($request, 5) !== $playerChallenge) {
+            $response = "\xFF\xFF\xFF\xFFA" . $playerChallenge;
+        } elseif ($mode === 'repeated-players-challenge') {
+            $response = "\xFF\xFF\xFF\xFFA\x09\x0a\x0b\x0c";
+        } else {
+            $response = "\xFF\xFF\xFF\xFF\x44\x01\x00Fixture Player\x00" . pack('V', 0) . "\x00\x00\x48\x41";
+        }
+    } elseif ($answersRulesChallenge && substr($request, 0, 5) === "\xFF\xFF\xFF\xFF\x56") {
+        if (substr($request, 5) !== $ruleQueryChallenge) {
+            $response = "\xFF\xFF\xFF\xFFA" . $ruleQueryChallenge;
+        } elseif ($mode === 'repeated-rules-challenge') {
+            $response = "\xFF\xFF\xFF\xFFA\x09\x0a\x0b\x0c";
+        } elseif (isset($compressedRules)) {
             $responses = $compressedRules['packets'];
             if ($mode === 'compressed-rules-reordered') {
                 $responses = array_reverse($responses);

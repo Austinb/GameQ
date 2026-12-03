@@ -43,10 +43,13 @@ the existing `'csgo'` type remains compatible. Player details depend on what the
 
 Source-based queries negotiate INFO separately from the preliminary player/rule challenge.
 The first INFO request is sent without a token, supporting older servers such as Reunion 0.1.0.137.
-If the server returns a challenge instead of INFO, GameQ sends one authenticated INFO follow-up
-using that token, preserving any player and rule responses already received. Missing replies alone
-do not trigger another request. If the preliminary challenge goes unanswered, player and rule queries
-requiring its token are skipped, but INFO can still be queried.
+If the server returns a challenge during querying, GameQ makes one authenticated follow-up round
+for INFO, PLAYERS, or RULES requests that have not returned data, using the most recently received token.
+Completed responses are preserved and their requests are not resent. A challenge does not identify
+which request triggered it; this uses the shared challenge-token model, not per-request tokens.
+Missing replies alone do not trigger another request, and another challenge after the follow-up
+retains the normal protocol error rather than starting a retry loop. If the preliminary challenge goes
+unanswered, player and rule queries requiring its token are skipped, but INFO can still be queried.
 
 Split Source and GoldSource responses are reassembled in fragment order before their response header is removed,
 so out-of-order UDP delivery does not corrupt parsing. Uncompressed Source replies support both legacy split
