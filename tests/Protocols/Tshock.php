@@ -21,6 +21,102 @@ namespace GameQ\Tests\Protocols;
 class Tshock extends Base
 {
     /**
+     * @dataProvider persistentResponses
+     */
+    public function testPersistentHttpStatusResponse($mode, $online)
+    {
+        $responses = $this->statusResponses();
+        $response = explode("\r\n\r\n", $responses['populated collections'][0], 2);
+        $status = json_decode($response[1], true);
+        $status['players'] = array_fill(0, 12, $status['players'][0]);
+        $status['playercount'] = 12;
+        $process = proc_open(
+            escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/Fixtures/Tshock/HttpServer.php')
+            . ' ' . escapeshellarg($mode),
+            [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
+            $pipes
+        );
+        $this->assertTrue(is_resource($process), 'Unable to start the local HTTP fixture.');
+
+        try {
+            $body = json_encode($status) . "\n";
+            $this->assertSame(strlen($body), fwrite($pipes[0], $body));
+            fclose($pipes[0]);
+            unset($pipes[0]);
+            stream_set_timeout($pipes[1], 5);
+            $address = trim((string)fgets($pipes[1]));
+            $this->assertNotSame('', $address, 'Local HTTP fixture did not become ready.');
+            $port = (int)substr(strrchr($address, ':'), 1);
+            $query = new \GameQ\GameQ();
+            $query->setOption('timeout', 1);
+            $query->addServer([
+                'type' => 'tshock', 'host' => '127.0.0.1:7777',
+                'options' => ['query_port' => $port],
+            ]);
+            $start = microtime(true);
+            $results = $query->process();
+            $elapsed = microtime(true) - $start;
+            $servers = $query->getServers();
+            $server = reset($servers);
+            $result = $results[$server->id()];
+
+            $this->assertLessThan(2, $elapsed, 'Incomplete responses must respect the overall timeout.');
+            $this->assertSame($online, $result['gq_online']);
+            if (!$online) {
+                return;
+            }
+            $this->assertSame(12, $result['gq_numplayers']);
+            $this->assertCount(12, $result['players']);
+            $this->assertSame('Fixture Player', $result['players'][11]['gq_name']);
+            $this->assertSame(['AutoSave' => 1, 'DisableBuild' => 0, 'SpawnProtectionRadius' => 10], $result['rules']);
+            $this->assertSame('', stream_get_contents($pipes[2]));
+        } finally {
+            foreach ($pipes as $pipe) {
+                fclose($pipe);
+            }
+            proc_terminate($process);
+            proc_close($process);
+        }
+    }
+
+    public function persistentResponses()
+    {
+        return [
+            'delayed Content-Length body' => ['length', true],
+            'delayed chunked body' => ['chunked', true],
+            'stalled Content-Length body' => ['stalled', false],
+        ];
+    }
+
+    /**
+     * @dataProvider queryAddresses
+     */
+    public function testHostHeaderUsesQueryAddress($host, $address)
+    {
+        $server = new \GameQ\Server([
+            'type' => 'tshock', 'host' => $host, 'options' => ['query_port' => 7878],
+        ]);
+        $protocol = $server->protocol();
+        $protocol->beforeSend($server);
+        $request = $protocol->getPacket(\GameQ\Protocol::PACKET_STATUS);
+        $this->assertNotFalse(strpos($request, "\r\nHost: " . $address . ":7878\r\n"));
+
+        $server->port_query = 7879;
+        $protocol->beforeSend($server);
+        $request = $protocol->getPacket(\GameQ\Protocol::PACKET_STATUS);
+        $this->assertNotFalse(strpos($request, "\r\nHost: " . $address . ":7879\r\n"));
+        $this->assertFalse(strpos($request, "\r\nHost: " . $address . ":7878\r\n"));
+    }
+
+    public function queryAddresses()
+    {
+        return [
+            'IPv4' => ['127.0.0.1:7777', '127.0.0.1'],
+            'IPv6' => ['[::1]:7777', '[::1]'],
+        ];
+    }
+
+    /**
      * @dataProvider statusResponses
      */
     public function testOptionalStatusCollections($response, array $players, array $rules)
@@ -94,6 +190,19 @@ class Tshock extends Base
             $cases[$name][0] = "HTTP/1.0 200 OK\r\nContent-Type: application/json\r\n\r\n"
                 . json_encode(array_merge($summary, $case[0]));
         }
+        foreach (['populated collections', 'players and rules omitted'] as $name) {
+            $response = explode("\r\n\r\n", $cases[$name][0], 2);
+            $chunked = '';
+            foreach (str_split($response[1], 23) as $chunk) {
+                $chunked .= dechex(strlen($chunk)) . ";fixture=true\r\n" . $chunk . "\r\n";
+            }
+            $cases['chunked ' . $name] = [
+                "HTTP/1.1 200 OK\r\ntRaNsFeR-EnCoDiNg: ChUnKeD\r\n\r\n"
+                . $chunked . "0\r\nX-Fixture-Trailer: {ignored}\r\n\r\n",
+                $cases[$name][1],
+                $cases[$name][2],
+            ];
+        }
 
         return $cases;
     }
@@ -111,9 +220,19 @@ class Tshock extends Base
 
     public function invalidResponses()
     {
+        $responses = $this->statusResponses();
+        $response = explode("\r\n\r\n", $responses['players and rules omitted'][0], 2);
+        $body = $response[1];
+        $headers = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n";
+        $length = dechex(strlen($body));
+
         return [
             'invalid JSON' => ['{"status":200,}'],
             'error status without optional collections' => ['{"status":403}'],
+            'missing terminal chunk' => [$headers . $length . "\r\n" . $body . "\r\n"],
+            'invalid chunk size' => [$headers . "invalid\r\n" . $body . "\r\n0\r\n\r\n"],
+            'invalid chunk terminator' => [$headers . $length . "\r\n" . $body . "\n0\r\n\r\n"],
+            'oversized chunk length' => [$headers . "ffffffffffffffffffffffff\r\n" . $body],
         ];
     }
 }

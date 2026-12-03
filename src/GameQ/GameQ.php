@@ -393,6 +393,7 @@ class GameQ
                     $sockets[(int)$socket->get()] = [
                         'server_id' => $server_id,
                         'socket'    => $socket,
+                        'protocol'  => $server->protocol(),
                     ];
                 } catch (QueryException $exception) {
                     // Check to see if we are in debug, if so bubble up the exception
@@ -486,6 +487,7 @@ class GameQ
                 $sockets[(int)$socket->get()] = [
                     'server_id' => $server_id,
                     'socket'    => $socket,
+                    'protocol'  => $server->protocol(),
                 ];
             } catch (QueryException $exception) {
                 // Check to see if we are in debug, if so bubble up the exception

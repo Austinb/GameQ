@@ -27,6 +27,51 @@ use GameQ\Tests\TestBase;
  */
 class Native extends TestBase
 {
+    public function testPendingReadDoesNotExtendPeers()
+    {
+        $pairs = [];
+        try {
+            for ($index = 0; $index < 2; $index++) {
+                $pair = @stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, STREAM_IPPROTO_IP);
+                if ($pair === false) {
+                    $this->markTestSkipped('Socket pairs are not available.');
+                }
+                $pairs[] = $pair;
+                stream_set_blocking($pair[0], false);
+                fwrite($pair[1], 'first');
+            }
+            $protocol = $this->getMockBuilder('\GameQ\Protocols\Tshock')
+                ->setMethods(['hasPendingResponse'])->getMock();
+            $protocol->method('hasPendingResponse')->willReturnCallback(function (array $responses) use ($pairs) {
+                if ($responses === ['first']) {
+                    fwrite($pairs[0][1], 'late');
+                    fwrite($pairs[1][1], 'late');
+
+                    return true;
+                }
+
+                return false;
+            });
+            $pending = new \GameQ\Query\Native();
+            $pending->socket = $pairs[0][0];
+            $ordinary = new \GameQ\Query\Native();
+            $ordinary->socket = $pairs[1][0];
+            $responses = $pending->getResponses([
+                (int)$pending->socket => ['socket' => $pending, 'protocol' => $protocol],
+                (int)$ordinary->socket => ['socket' => $ordinary, 'protocol' => new \GameQ\Protocols\Css()],
+            ], 1, 10000);
+
+            $this->assertSame(['first', 'late'], $responses[(int)$pending->socket]);
+            $this->assertSame(['first'], $responses[(int)$ordinary->socket]);
+        } finally {
+            foreach ($pairs as $pair) {
+                foreach ($pair as $socket) {
+                    fclose($socket);
+                }
+            }
+        }
+    }
+
     /**
      * Test writing data to a valid socket
      */
