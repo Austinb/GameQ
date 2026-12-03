@@ -159,7 +159,7 @@ abstract class Core
      *
      * @param string $data
      *
-     * @return int The number of bytes written
+     * @return int|false The number of bytes written, or false on failure
      */
     abstract public function write($data);
 
