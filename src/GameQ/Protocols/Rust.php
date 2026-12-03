@@ -104,14 +104,14 @@ class Rust extends Source
     /**
      * String name of this protocol class
      *
-     * @type string
+     * @var string
      */
     protected $name = 'rust';
 
     /**
      * Longer string name of this protocol class
      *
-     * @type string
+     * @var string
      */
     protected $name_long = "Rust";
 
@@ -119,6 +119,8 @@ class Rust extends Source
      * Processing of server tags and more correct indication of the current number of players and the maximum number of players
      *
      * @param Buffer $buffer
+     * @return mixed
+     * @throws \GameQ\Exception\Protocol
      */
     protected function processDetails(Buffer $buffer)
     {

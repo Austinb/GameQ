@@ -1,0 +1,32 @@
+// https://aka.ms/devcontainer.json
+{
+    "name": "GameQ (PHP 8.6)",
+    "build": {
+        "dockerfile": "../Dockerfile",
+        "context": "..",
+        "args": {
+            "PHP_VERSION": "8.6"
+        }
+    },
+    "features": {
+        "ghcr.io/devcontainers/features/docker-in-docker:4": {}
+    },
+    "customizations": {
+        "vscode": {
+            "extensions": [
+                "bmewburn.vscode-intelephense-client",
+                "junstyle.php-cs-fixer",
+                "ms-azuretools.vscode-containers",
+                "github.vscode-github-actions"
+            ],
+            "settings": {
+                "php-cs-fixer.onsave": true,
+                "[php]": {
+                    "editor.defaultFormatter": "junstyle.php-cs-fixer"
+                }
+            }
+        }
+    },
+    "postCreateCommand": ".devcontainer/postCreate.sh",
+    "remoteUser": "vscode"
+}
