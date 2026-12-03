@@ -20,7 +20,7 @@ namespace GameQ\Tests\Protocols;
 
 use GameQ\Buffer;
 use GameQ\Protocol;
-use GameQ\Protocols\Source;
+use GameQ\Protocols\Source as SourceProtocol;
 
 class SourceChallenges extends Base
 {
@@ -49,7 +49,7 @@ class SourceChallenges extends Base
             $header . "E\x00\x00",
         ];
         $requests = [
-            Protocol::PACKET_DETAILS => Source::A2S_INFO_REQUEST . $token,
+            Protocol::PACKET_DETAILS => SourceProtocol::A2S_INFO_REQUEST . $token,
             Protocol::PACKET_PLAYERS => $header . 'U' . $token,
             Protocol::PACKET_RULES => $header . 'V' . $token,
         ];
@@ -63,11 +63,11 @@ class SourceChallenges extends Base
                     unset($expected[$type]);
                 }
             }
-            $cases['completed reply mask ' . $mask] = [Source::class, $responses, $expected];
+            $cases['completed reply mask ' . $mask] = [SourceProtocol::class, $responses, $expected];
         }
-        $cases['silence alone does not resend players or rules'] = [Source::class, [$replies[0]], []];
+        $cases['silence alone does not resend players or rules'] = [SourceProtocol::class, [$replies[0]], []];
         $cases['compressed rules already answered'] = [
-            Source::class,
+            SourceProtocol::class,
             array_merge([$header . 'A' . $token, $replies[0]], array_reverse($compressed['packets'])),
             [Protocol::PACKET_PLAYERS => $requests[Protocol::PACKET_PLAYERS]],
         ];
