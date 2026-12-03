@@ -49,7 +49,7 @@ class Source extends Protocol
      */
     protected $packets = [
         self::PACKET_CHALLENGE => "\xFF\xFF\xFF\xFF\x56\x00\x00\x00\x00",
-        self::PACKET_DETAILS   => self::A2S_INFO_REQUEST . '%s',
+        self::PACKET_DETAILS   => self::A2S_INFO_REQUEST,
         self::PACKET_PLAYERS   => "\xFF\xFF\xFF\xFF\x55%s",
         self::PACKET_RULES     => "\xFF\xFF\xFF\xFF\x56%s",
     ];
@@ -137,13 +137,9 @@ class Source extends Protocol
     public function getPacket($type = [])
     {
         $packets = parent::getPacket($type);
-        if ($type === '!' . self::PACKET_CHALLENGE
-            && isset($packets[self::PACKET_DETAILS])
-            && $packets[self::PACKET_DETAILS] === self::A2S_INFO_REQUEST . '%s'
-        ) {
-            $packets[self::PACKET_DETAILS] = self::A2S_INFO_REQUEST;
+        if ($type === '!' . self::PACKET_CHALLENGE) {
             foreach ([self::PACKET_PLAYERS, self::PACKET_RULES] as $packet_type) {
-                if (isset($packets[$packet_type]) && strpos($packets[$packet_type], '%s') !== false) {
+                if (isset($packets[$packet_type]) && substr($packets[$packet_type], 5) === '%s') {
                     unset($packets[$packet_type]);
                 }
             }
@@ -218,8 +214,7 @@ class Source extends Protocol
     }
 
     /**
-     * Retry plain INFO when a server rejects the optional challenge suffix.
-     * Player and rule responses already received remain available for parsing.
+     * Authenticate INFO only when explicitly challenged, using the INFO reply's token.
      *
      * @param array $responses
      * @return array
@@ -227,20 +222,23 @@ class Source extends Protocol
     public function getRetryPackets(array $responses = [])
     {
         if (!isset($this->packets[self::PACKET_DETAILS])
-            || strpos($this->packets[self::PACKET_DETAILS], self::A2S_INFO_REQUEST) !== 0
-            || strlen($this->packets[self::PACKET_DETAILS]) !== strlen(self::A2S_INFO_REQUEST) + 4
+            || $this->packets[self::PACKET_DETAILS] !== self::A2S_INFO_REQUEST
         ) {
             return [];
         }
 
+        $retry_packets = [];
         $protocol = clone $this;
         try {
             foreach ($protocol->responsePackets($responses) as $packet_id => $packet) {
                 if (is_array($packet)) {
                     $packet = $protocol->processPackets($packet_id, $packet);
                 }
-                if (in_array(substr($packet, 0, 1), ["\x49", "\x6d", "\x41"], true)) {
+                if (in_array(substr($packet, 0, 1), ["\x49", "\x6d"], true)) {
                     return [];
+                }
+                if (strlen($packet) === 5 && substr($packet, 0, 1) === "\x41") {
+                    $retry_packets = [self::PACKET_DETAILS => self::A2S_INFO_REQUEST . substr($packet, 1)];
                 }
             }
         } catch (Exception $exception) {
@@ -248,16 +246,16 @@ class Source extends Protocol
             return [];
         }
 
-        return [self::PACKET_DETAILS => self::A2S_INFO_REQUEST];
+        return $retry_packets;
     }
 
     /**
-     * Drop valid challenge control replies from the plain INFO retry only.
+     * Remove the challenge control replies consumed by the INFO follow-up.
      *
      * @param array $responses
      * @return array
      */
-    public function filterRetryResponses(array $responses)
+    public function filterChallengeResponses(array $responses)
     {
         foreach ($responses as $key => $response) {
             if (strlen($response) === 9 && substr($response, 0, 5) === "\xFF\xFF\xFF\xFF\x41") {

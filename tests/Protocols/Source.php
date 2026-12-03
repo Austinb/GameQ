@@ -34,7 +34,7 @@ class Source extends Base
      */
     protected $packets = [
         \GameQ\Protocol::PACKET_CHALLENGE => "\xFF\xFF\xFF\xFF\x56\x00\x00\x00\x00",
-        \GameQ\Protocol::PACKET_DETAILS   => "\xFF\xFF\xFF\xFFTSource Engine Query\x00%s",
+        \GameQ\Protocol::PACKET_DETAILS   => "\xFF\xFF\xFF\xFFTSource Engine Query\x00",
         \GameQ\Protocol::PACKET_PLAYERS   => "\xFF\xFF\xFF\xFF\x55%s",
         \GameQ\Protocol::PACKET_RULES     => "\xFF\xFF\xFF\xFF\x56%s",
     ];
@@ -67,7 +67,6 @@ class Source extends Base
         $packets = $this->packets;
 
         // Set what the packets should look like
-        $packets[\GameQ\Protocol::PACKET_DETAILS] = "\xFF\xFF\xFF\xFFTSource Engine Query\x00test";
         $packets[\GameQ\Protocol::PACKET_PLAYERS] = "\xFF\xFF\xFF\xFF\x55test";
         $packets[\GameQ\Protocol::PACKET_RULES] = "\xFF\xFF\xFF\xFF\x56test";
 
@@ -88,7 +87,6 @@ class Source extends Base
         $packets = $this->packets;
 
         // Set what the packets should look like
-        $packets[\GameQ\Protocol::PACKET_DETAILS] = "\xFF\xFF\xFF\xFFTSource Engine Query\x00%s";
         $packets[\GameQ\Protocol::PACKET_PLAYERS] = "\xFF\xFF\xFF\xFF\x55%s";
         $packets[\GameQ\Protocol::PACKET_RULES] = "\xFF\xFF\xFF\xFF\x56%s";
 
@@ -99,7 +97,7 @@ class Source extends Base
         $this->assertEquals($packets, $this->stub->getPacket());
     }
 
-    public function testInfoFallbackPreservesTemplates()
+    public function testInfoDoesNotUseRulesChallenge()
     {
         $info = "\xFF\xFF\xFF\xFF\x54Source Engine Query\x00";
         $this->assertSame(
@@ -112,7 +110,7 @@ class Source extends Base
         $this->stub->challengeParseAndApply(new \GameQ\Buffer("\xFF\xFF\xFF\xFF\x41" . $challenge));
         $this->assertSame(
             [
-                \GameQ\Protocol::PACKET_DETAILS => $info . $challenge,
+                \GameQ\Protocol::PACKET_DETAILS => $info,
                 \GameQ\Protocol::PACKET_PLAYERS => "\xFF\xFF\xFF\xFF\x55" . $challenge,
                 \GameQ\Protocol::PACKET_RULES => "\xFF\xFF\xFF\xFF\x56" . $challenge,
             ],
@@ -123,7 +121,7 @@ class Source extends Base
     /**
      * @dataProvider infoChallengeModes
      */
-    public function testInfoQueryChallengeHandling($mode)
+    public function testInfoQueryChallengeHandling($mode, $retry, $has_info, $online)
     {
         if (DIRECTORY_SEPARATOR !== '/') {
             $this->markTestSkipped('The local UDP fixture requires a POSIX shell.');
@@ -145,7 +143,7 @@ class Source extends Base
             $this->assertNotSame('', $address, 'Local A2S fixture did not become ready.');
 
             $gameq = new \GameQ\GameQ();
-            $gameq->setOption('debug', true);
+            $gameq->setOption('debug', $online);
             $gameq->setOption('timeout', 1);
             $gameq->setOption('stream_timeout', 100000);
             $gameq->removeFilter('normalize');
@@ -153,29 +151,29 @@ class Source extends Base
             $results = $gameq->process();
 
             $expected = "\xFF\xFF\xFF\xFF\x54Source Engine Query\x00";
-            if ($mode !== 'no-challenge') {
-                $expected .= $challenge;
-            }
             $request = base64_decode(trim((string)fgets($pipes[1])), true);
             $this->assertSame($expected, $request);
-            if (in_array($mode, ['reunion', 'no-info', 'retry-challenge'], true)) {
+            if ($retry) {
                 $read = [$pipes[1]];
                 $write = $except = null;
-                $this->assertSame(1, stream_select($read, $write, $except, 1), 'Expected a plain INFO retry.');
-                $retry = base64_decode(trim((string)fgets($pipes[1])), true);
-                $this->assertSame("\xFF\xFF\xFF\xFF\x54Source Engine Query\x00", $retry);
+                $this->assertSame(1, stream_select($read, $write, $except, 1), 'Expected challenged INFO.');
+                $request = base64_decode(trim((string)fgets($pipes[1])), true);
+                $this->assertSame($expected . "\x05%s\x08", $request, 'Use the INFO token, not the RULES token.');
             }
             stream_set_blocking($pipes[1], false);
             $this->assertSame('', stream_get_contents($pipes[1]), 'INFO must not be retried more than once.');
-            $this->assertTrue($results['fixture']['gq_online']);
-            if (in_array($mode, ['no-info', 'retry-challenge'], true)) {
-                $this->assertArrayNotHasKey('hostname', $results['fixture']);
-            } else {
-                $this->assertSame('A2S fixture', $results['fixture']['hostname']);
+            $this->assertSame($online, $results['fixture']['gq_online']);
+            if (!$online) {
+                return;
             }
-            $this->assertSame(1, $results['fixture']['num_players']);
+            if ($has_info) {
+                $this->assertSame('A2S fixture', $results['fixture']['hostname']);
+                $this->assertSame('de_dust2', $results['fixture']['map']);
+            } else {
+                $this->assertArrayNotHasKey('hostname', $results['fixture']);
+            }
 
-            if ($mode !== 'no-challenge') {
+            if (!in_array($mode, ['no-challenge', 'info-only-challenge'], true)) {
                 $this->assertCount(1, $results['fixture']['players']);
                 $this->assertSame(0, $results['fixture']['num_rules']);
             } else {
@@ -193,11 +191,13 @@ class Source extends Base
     public function infoChallengeModes()
     {
         return [
-            'preliminary challenge unanswered' => ['no-challenge'],
-            'authenticated INFO required' => ['challenge'],
-            'Reunion rejects challenged INFO' => ['reunion'],
-            'INFO retries are bounded' => ['no-info'],
-            'authenticated server rechallenges the plain retry' => ['retry-challenge'],
+            'preliminary challenge unanswered' => ['no-challenge', false, true, true],
+            'INFO requires its own challenge' => ['challenge', true, true, true],
+            'INFO challenge works without a RULES challenge' => ['info-only-challenge', true, true, true],
+            'Reunion needs only one plain INFO' => ['reunion', false, true, true],
+            'silence does not trigger a retry' => ['no-info', false, false, true],
+            'silence after challenge does not trigger another retry' => ['challenge-timeout', true, false, true],
+            'repeated challenges retain the parse error without looping' => ['rechallenge', true, false, false],
         ];
     }
 
@@ -209,7 +209,8 @@ class Source extends Base
         $protocol = new $protocol_class();
         $protocol->challengeParseAndApply(new \GameQ\Buffer("\xFF\xFF\xFF\xFF\x41\x01%s\x04"));
         $packets = $protocol->getPacket();
-        $this->assertSame([], $protocol->getRetryPackets($responses));
+        $challenge = "\xFF\xFF\xFF\xFF\x41\x05%s\x08";
+        $this->assertSame([], $protocol->getRetryPackets(array_merge([$challenge], $responses)));
         $this->assertSame($packets, $protocol->getPacket());
         $protocol->packetResponse($responses);
         $result = $protocol->processResponse();
@@ -239,33 +240,47 @@ class Source extends Base
         ];
     }
 
-    public function testMalformedRepliesKeepParseErrors()
+    /**
+     * @dataProvider malformedInfoReplies
+     */
+    public function testMalformedRepliesKeepParseErrors(array $responses)
     {
         $this->stub->challengeParseAndApply(new \GameQ\Buffer("\xFF\xFF\xFF\xFF\x41\x01%s\x04"));
-        $responses = ["\xFF\xFF"];
         $this->assertSame([], $this->stub->getRetryPackets($responses));
         $this->stub->packetResponse($responses);
         $this->expectException(\GameQ\Exception\Protocol::class);
         $this->stub->processResponse();
     }
 
-    public function testRetryChallengeFilteringKeepsErrors()
+    public function malformedInfoReplies()
+    {
+        return [
+            'truncated header' => [["\xFF\xFF"]],
+            'truncated challenge' => [["\xFF\xFF\xFF\xFF\x41\x01"]],
+            'oversized challenge' => [["\xFF\xFF\xFF\xFF\x41\x01\x02\x03\x04\x05"]],
+        ];
+    }
+
+    public function testChallengeFilteringKeepsErrors()
     {
         $player = "\xFF\xFF\xFF\xFF\x44\x00";
         $challenge = "\xFF\xFF\xFF\xFF\x41\x01\x02\x03\x04";
         $malformed = "\xFF\xFF\xFF\xFF\x41\x01";
-        $responses = $this->stub->filterRetryResponses([$player, $challenge, $malformed]);
+        $this->assertSame(
+            [\GameQ\Protocol::PACKET_DETAILS => \GameQ\Protocols\Source::A2S_INFO_REQUEST . "\x01\x02\x03\x04"],
+            $this->stub->getRetryPackets([$player, $challenge])
+        );
+        $responses = $this->stub->filterChallengeResponses([$player, $challenge, $malformed]);
         $this->assertSame([$player, $malformed], $responses);
         $this->stub->packetResponse($responses);
         $this->expectException(\GameQ\Exception\Protocol::class);
         $this->stub->processResponse();
     }
 
-    public function testInitialChallengesKeepParseErrors()
+    public function testUnconsumedChallengesKeepParseErrors()
     {
         $challenge = "\xFF\xFF\xFF\xFF\x41\x01\x02\x03\x04";
         $this->stub->challengeParseAndApply(new \GameQ\Buffer($challenge));
-        $this->assertSame([], $this->stub->getRetryPackets([$challenge]));
         $this->stub->packetResponse([$challenge]);
         $this->expectException(\GameQ\Exception\Protocol::class);
         $this->stub->processResponse();

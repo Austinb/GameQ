@@ -43,10 +43,10 @@ the existing `'csgo'` type remains compatible. Player details depend on what the
 
 Source-based servers allowing unchallenged INFO can still be queried if the preliminary challenge
 gets no reply. Player and rule queries requiring that token are skipped in this case.
-If a server (such as Reunion 0.1.0.137) accepts the challenge but ignores challenged INFO,
-GameQ retries plain INFO once, retaining any player and rule responses already received.
-Challenge-only replies to that retry are treated as control packets, preserving existing results
-when the server still requires authenticated INFO.
+INFO is always sent without a token first, including on older servers such as Reunion 0.1.0.137.
+Only an explicit INFO challenge triggers one authenticated follow-up, using the returned token
+and retaining any player and rule responses already received. Missing replies alone do not trigger
+another request. The preliminary player/rule challenge exchange remains unchanged.
 
 Need more? See the [Examples](https://github.com/Austinb/GameQ/wiki/Examples-v3) as well as the [Documentation](https://austinb.github.io/GameQ/api/).
 

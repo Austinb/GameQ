@@ -482,12 +482,12 @@ abstract class Protocol
     }
 
     /**
-     * Filter control replies received during the retry round.
+     * Filter initial control replies after successfully sending a follow-up.
      *
      * @param array $responses
      * @return array
      */
-    public function filterRetryResponses(array $responses)
+    public function filterChallengeResponses(array $responses)
     {
         return $responses;
     }

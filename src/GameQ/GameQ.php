@@ -550,15 +550,15 @@ class GameQ
         $retry_sockets = [];
         foreach ($sockets as $socket_id => $socket_data) {
             $server = $this->servers[$socket_data['server_id']];
-            $packets = $server->protocol()->getRetryPackets(
-                isset($responses[$socket_id]) ? $responses[$socket_id] : []
-            );
+            $response = isset($responses[$socket_id]) ? $responses[$socket_id] : [];
+            $packets = $server->protocol()->getRetryPackets($response);
             if (empty($packets)) {
                 continue;
             }
             try {
                 $this->writePackets($socket_data['socket'], $packets);
                 $retry_sockets[$socket_id] = $socket_data;
+                $responses[$socket_id] = $server->protocol()->filterChallengeResponses($response);
             } catch (QueryException $exception) {
                 if ($this->debug) {
                     throw new \Exception($exception->getMessage(), $exception->getCode(), $exception);
@@ -573,8 +573,6 @@ class GameQ
             [$retry_sockets, $this->timeout, $this->stream_timeout]
         );
         foreach ($retries as $socket_id => $response) {
-            $server = $this->servers[$sockets[$socket_id]['server_id']];
-            $response = $server->protocol()->filterRetryResponses($response);
             $responses[$socket_id] = array_merge(
                 isset($responses[$socket_id]) ? $responses[$socket_id] : [],
                 $response
