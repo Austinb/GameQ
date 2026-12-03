@@ -21,6 +21,45 @@ namespace GameQ\Tests\Protocols;
 class Eos extends Base
 {
     /**
+     * @dataProvider authenticationTypes
+     */
+    public function testAuthenticationResponses($grantType, $encoding)
+    {
+        $process = proc_open(
+            escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/Fixtures/Eos/HttpServer.php')
+            . ' ' . escapeshellarg($encoding),
+            [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
+            $pipes
+        );
+        $this->assertTrue(is_resource($process), 'Unable to start the local HTTP fixture.');
+
+        try {
+            stream_set_timeout($pipes[1], 5);
+            $address = trim((string)fgets($pipes[1]));
+            $this->assertNotSame('', $address, 'Local HTTP fixture did not become ready.');
+
+            $protocol = new \GameQ\Tests\Protocols\Fixtures\Eos\Protocol('http://' . $address, $grantType);
+            $this->assertSame('local-test-token', $protocol->authenticate());
+        } finally {
+            foreach ($pipes as $pipe) {
+                fclose($pipe);
+            }
+            proc_terminate($process);
+            proc_close($process);
+        }
+    }
+
+    public function authenticationTypes()
+    {
+        return [
+            'client credentials, plain' => ['client_credentials', 'identity'],
+            'client credentials, gzip' => ['client_credentials', 'gzip'],
+            'device authentication, plain' => ['external_auth', 'identity'],
+            'device authentication, gzip' => ['external_auth', 'gzip'],
+        ];
+    }
+
+    /**
      * Test to ensure the response processing is correct
      *
      * @return void
