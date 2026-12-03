@@ -164,7 +164,6 @@ class Eos extends Http
         $auth_url = "https://api.epicgames.dev/auth/v1/oauth/token";
         $auth_headers = [
             'Authorization: Basic ' . base64_encode("{$this->user_id}:{$this->user_secret}"),
-            'Accept-Encoding: deflate, gzip',
             'Content-Type: application/x-www-form-urlencoded',
         ];
 
@@ -228,7 +227,6 @@ class Eos extends Http
         $device_auth_url = "https://api.epicgames.dev/auth/v1/accounts/deviceid";
         $device_auth_headers = [
             'Authorization: Basic ' . base64_encode("{$this->user_id}:{$this->user_secret}"),
-            'Accept-Encoding: deflate, gzip',
             'Content-Type: application/x-www-form-urlencoded',
         ];
 
@@ -252,6 +250,8 @@ class Eos extends Http
         curl_setopt($ch, CURLOPT_URL, $url);
         curl_setopt($ch, CURLOPT_POST, 1);
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        // Let cURL negotiate and decode compressed responses before JSON parsing.
+        curl_setopt($ch, CURLOPT_ENCODING, '');
         curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
         curl_setopt($ch, CURLOPT_POSTFIELDS, $postfields);
 
