@@ -12,7 +12,7 @@ jobs:
     name: ApiGen
     steps:
       - name: Checkout Project
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 10
 
@@ -22,7 +22,7 @@ jobs:
       - name: Upload ApiGen output artifact
         # Require non local GitHub Actions Runner & the projects default branch
         if: env.ACT != 'true' && ${{ format('refs/heads/{0}', github.event.repository.default_branch) == github.ref }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: apigen
           path: build/apigen
@@ -35,13 +35,13 @@ jobs:
     if: env.ACT != 'true' && ${{ format('refs/heads/{0}', github.event.repository.default_branch) == github.ref }}
     steps:
       - name: Download current README
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 10
           path: source
 
       - name: Checkout GitHub Pages
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 10
           ref: gh-pages
@@ -51,7 +51,7 @@ jobs:
         run: rm -r gh-pages/api
 
       - name: Download current ApiGen
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: apigen
           path: gh-pages/api
@@ -60,7 +60,7 @@ jobs:
         run: cp source/README.md gh-pages/index.md
 
       - name: Commit & Push GitHub Pages
-        uses: EndBug/add-and-commit@v9
+        uses: EndBug/add-and-commit@v11
         with:
           default_author: github_actor
           message: 'Updated GitHub Pages.'
