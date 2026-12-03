@@ -26,7 +26,7 @@ class Eos extends Base
     public function testAuthenticationWithoutCompression($grantType)
     {
         $process = proc_open(
-            escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/../Fixtures/EosHttpServer.php'),
+            escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/Fixtures/Eos/HttpServer.php'),
             [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
             $pipes
         );
@@ -37,7 +37,7 @@ class Eos extends Base
             $address = trim((string)fgets($pipes[1]));
             $this->assertNotSame('', $address, 'Local HTTP fixture did not become ready.');
 
-            $protocol = new \GameQ\Tests\Fixtures\EosProtocol('http://' . $address, $grantType);
+            $protocol = new \GameQ\Tests\Protocols\Fixtures\Eos\Protocol('http://' . $address, $grantType);
             $this->assertSame('local-test-token', $protocol->authenticate());
         } finally {
             foreach ($pipes as $pipe) {

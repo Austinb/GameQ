@@ -1,11 +1,11 @@
 <?php
 
-namespace GameQ\Tests\Fixtures;
+namespace GameQ\Tests\Protocols\Fixtures\Eos;
 
 /**
  * Routes EOS authentication through the real HTTP implementation to a local fixture.
  */
-class EosProtocol extends \GameQ\Protocols\Eos
+class Protocol extends \GameQ\Protocols\Eos
 {
     protected $baseUrl;
 
