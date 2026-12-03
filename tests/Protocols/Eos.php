@@ -23,10 +23,11 @@ class Eos extends Base
     /**
      * @dataProvider authenticationTypes
      */
-    public function testAuthenticationWithoutCompression($grantType)
+    public function testAuthenticationResponses($grantType, $encoding)
     {
         $process = proc_open(
-            escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/Fixtures/Eos/HttpServer.php'),
+            escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/Fixtures/Eos/HttpServer.php')
+            . ' ' . escapeshellarg($encoding),
             [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
             $pipes
         );
@@ -51,8 +52,10 @@ class Eos extends Base
     public function authenticationTypes()
     {
         return [
-            'client credentials' => ['client_credentials'],
-            'device authentication' => ['external_auth'],
+            'client credentials, plain' => ['client_credentials', 'identity'],
+            'client credentials, gzip' => ['client_credentials', 'gzip'],
+            'device authentication, plain' => ['external_auth', 'identity'],
+            'device authentication, gzip' => ['external_auth', 'gzip'],
         ];
     }
 

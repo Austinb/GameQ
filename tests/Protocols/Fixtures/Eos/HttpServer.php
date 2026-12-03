@@ -1,8 +1,13 @@
 <?php
 /**
  * Local EOS HTTP fixture. Advertises its ephemeral address on stdout and
- * compresses JSON only when the client requests gzip.
+ * returns plain or gzipped JSON according to the requested fixture mode.
  */
+
+if (!isset($argv[1]) || !in_array($argv[1], ['identity', 'gzip'], true)) {
+    fwrite(STDERR, "Expected fixture encoding: identity or gzip.\n");
+    exit(1);
+}
 
 $server = stream_socket_server('tcp://127.0.0.1:0', $errno, $errstr);
 if ($server === false) {
@@ -29,7 +34,7 @@ while ($client = stream_socket_accept($server, 30)) {
 
     $body = '{"access_token":"local-test-token"}';
     $encoding = '';
-    if (preg_match('/^Accept-Encoding:.*gzip/mi', $headers)) {
+    if ($argv[1] === 'gzip') {
         $body = gzencode($body);
         $encoding = "Content-Encoding: gzip\r\n";
     }
