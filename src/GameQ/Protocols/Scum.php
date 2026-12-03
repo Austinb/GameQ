@@ -1,5 +1,4 @@
 <?php
-
 /**
  * This file is part of GameQ.
  *
@@ -19,84 +18,38 @@
 
 namespace GameQ\Protocols;
 
-use GameQ\Exception\Protocol as Exception;
 use GameQ\Buffer;
-use GameQ\Result;
+use GameQ\Exception\Protocol as Exception;
+use GameQ\Protocol;
 use GameQ\Server;
 
 /**
- * SCUM Master-Server Protocol Class
- * https://gamepires.com/games/scum/
+ * SCUM master-server protocol.
  *
- * Result from this call should be a Master-Server list Query
+ * Record layouts follow the SCUM implementation in KrymoSoftware/GameQ.
+ * The master_server option overrides the default proxy hostname (TCP port 405).
  *
  * @author HellBz <coding@hellbz.de>
- * @author Austin Bischoff <austin@codebeard.com>
+ * @author Sascha Greuel <sascha@softcreatr.de>
  */
-class Scum extends Http
+class Scum extends Protocol
 {
-    /**
-     * Packets to send
-     *
-     * @var array
-     */
     protected $packets = [
-        self::PACKET_STATUS => "\x04\x03\x00\x00"
+        self::PACKET_STATUS => "LST\x00\x00",
     ];
 
-    /**
-     * Http protocol is SSL
-     *
-     * @var string
-     */
     protected $transport = self::TRANSPORT_TCP;
 
-    /**
-     * The protocol being used
-     *
-     * @var string
-     */
     protected $protocol = 'scum';
 
-    /**
-     * String name of this protocol class
-     *
-     * @var string
-     */
     protected $name = 'scum';
 
-    /**
-     * Longer string name of this protocol class
-     *
-     * @var string
-     */
-    protected $name_long = "SCUM";
+    protected $name_long = 'SCUM';
 
-    /**
-     * The client join link
-     *
-     * @type string
-     */
-    protected $join_link = "steam://connect/%s:%d/";
+    protected $join_link = 'steam://connect/%s:%d/';
 
-    /**
-     * Holds the real ip so we can overwrite it back
-     *
-     * @var string
-     */
-    protected $realIp = null;
-
-    protected $realPortQuery = null;
-
-    /**
-     * Normalize some items
-     *
-     * @var array
-     */
     protected $normalize = [
-        // General
         'general' => [
-            // target       => source
             'dedicated' => 'dedicated',
             'hostname' => 'hostname',
             'mod' => 'mod',
@@ -105,112 +58,155 @@ class Scum extends Http
         ],
     ];
 
+    protected $server;
+
+    protected $realIp;
+
+    protected $realPortQuery;
+
+    protected $realPortClient;
+
     public function beforeSend(Server $server)
     {
+        $this->server = $server;
+        $this->realIp = $server->ip();
+        $this->realPortQuery = $server->portQuery();
+        $this->realPortClient = $server->portClient();
 
-        $this->realIp = $server->ip;
-        $this->realPortQuery = $server->port_query;
+        if (filter_var($this->realIp, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) === false) {
+            throw new Exception('SCUM master queries require an IPv4 server address.');
+        }
 
-        // Override the existing settings
-        /*
-        $master = array(    0 => array ( "ip" => "176.57.138.2",    "port" => 1040 ), 
-                            1 => array ( "ip" => "206.189.248.133", "port" => 1040 ), 
-                            2 => array ( "ip" => "172.107.16.215",  "port" => 1040 ) );
+        $master = isset($this->options['master_server']) ?
+            $this->options['master_server'] : 'proxy-2.scum.masterserver.info';
+        $masterIp = gethostbyname($master);
+        if (filter_var($masterIp, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) === false) {
+            throw new Exception('Unable to resolve SCUM master server: ' . $master);
+        }
 
-        shuffle($master); 
-
-        print_r( $master );
-
-        $server->ip = $master[0]['ip'];
-
-        $server->port_query = $master[0]['port'];
-        */
-
-        //Set the Master-Server from SCUM, because random not work
-        $server->ip = "172.107.16.215";
-        $server->port_query = 1040;
+        $server->ip = $masterIp;
+        $server->port_query = 405;
     }
 
     /**
-     * Process the response
-     *
      * @return array
      * @throws Exception
      */
     public function processResponse()
     {
+        // Restore the game address before GameQ builds metadata and the join link.
+        if ($this->server !== null) {
+            $this->server->ip = $this->realIp;
+            $this->server->port_query = $this->realPortQuery;
+        }
 
-        $buffer_search = implode(array_map(function ($val) {
-            return pack("C", $val);
-        }, array_reverse(explode(".", $this->realIp)))).pack("S", ($this->realPortQuery + 2));
-
-        // No response, assume offline
         if (empty($this->packets_response)) {
-            return [
-                'gq_address' => $this->realIp,
-                'gq_port_client' => $this->realPortQuery,
-                'gq_port_query' => ($this->realPortQuery + 2),
-                'gq_online' => false
-            ];
+            return [];
         }
 
-        $buffer = new Buffer( implode('', $this->packets_response) );
+        $response = implode('', $this->packets_response);
+        $length = strlen($response);
+        if ($length < 4 || $length > 16 * 1024 * 1024) {
+            throw new Exception('Invalid SCUM master response length.');
+        }
 
-        if (str_contains( $buffer->getData() , $buffer_search )) {
+        $header = unpack('Vlength', substr($response, 0, 4));
+        if ($header['length'] !== $length - 4) {
+            throw new Exception('Incomplete SCUM master response.');
+        }
 
-            $buffer->readString($buffer_search);
-            $buffer->skip(5);
-
-            $result = new Result();
-
-            // Server is always dedicated and Mod is scum
-            $result->add('dedicated', 1);
-            $result->add('mod', 'scum');
-
-            $result->add('gq_address', $this->realIp);
-            $result->add('gq_port_client', $this->realPortQuery);
-            $result->add('gq_port_query', ($this->realPortQuery + 2));
-
-            // Add server items
-            $result->add('hostname', $buffer->read(101) );
-            $result->add('numplayers', $buffer->readInt8(2) );
-            $result->add('maxplayers', $buffer->readInt8(2) );
-
-            //Get From 109 until 110
-            $time = base_convert(bin2hex( $buffer->read(1) ), 16, 10);
-            $result->add('time', (strlen($time) != 1 ? $time : '0' . $time) . ':00');
-
-            //Get From 111 until 112
-            $buffer->skip(1);
-            $pwd_bin = ( base_convert(bin2hex($buffer->read(1)), 16, 2 ));
-            if(strlen($pwd_bin) >= 2){
-                $result->add('password', ($pwd_bin[-2] == '1' ? 1 : 0) );
+        $address = strrev(inet_pton($this->realIp)) . pack('v', $this->realPortClient);
+        $result = [];
+        $position = 4;
+        while ($position < $length) {
+            $record = $this->getRecordLayout($response, $position);
+            if (empty($result) && substr($response, $position, 6) === $address) {
+                $result = $this->parseServer($response, $position, $record['long']);
             }
-
-            //Get From 120 until 126
-            $buffer->skip(7);
-            $byte8 = bin2hex($buffer->read(1));
-            $byte7 = bin2hex($buffer->read(1));
-            $byte6 = bin2hex($buffer->read(1));
-            $byte5 = bin2hex($buffer->read(1));
-            $byte4 = bin2hex($buffer->read(1));
-            $byte3 = bin2hex($buffer->read(1));
-            $byte2 = hexdec(bin2hex($buffer->read(1)));
-            $byte1 = hexdec(bin2hex($buffer->read(1)));
-
-            $result->add('version', $byte1 . "." . $byte2 . "." . hexdec( $byte3 . $byte4 ) . "." . hexdec( $byte5.$byte6.$byte7.$byte8 ));
-
-            unset($buffer);
-
-            return $result->fetch();
-        } else {
-
-            return [
-                'gq_address' => $this->realIp,
-                'gq_port_client' => $this->realPortQuery,
-                'gq_port_query' => ($this->realPortQuery + 2),
-                'gq_online' => false
-            ];
+            $position = $record['end'];
         }
+
+        // An absent server must return an empty result so GameQ marks it offline.
+        return $result;
+    }
+
+    protected function getRecordLayout($response, $position)
+    {
+        if (strlen($response) < $position + 30 || substr($response, $position + 7, 2) !== "\xAD\xDE") {
+            throw new Exception('Invalid SCUM master record.');
+        }
+
+        $shortEnd = $this->getRecordEnd($response, $position, 30);
+        $longEnd = $this->getRecordEnd($response, $position, 34);
+        if ($shortEnd === null && $longEnd === null) {
+            throw new Exception('Invalid SCUM master record terminator.');
+        }
+
+        // Extension bytes disambiguate records where both name offsets appear valid.
+        $hasExtension = substr($response, $position + 10, 2) === "\x53\x01" && $response[$position + 15] === "\x00";
+        if ($longEnd !== null && ($shortEnd === null || $hasExtension)) {
+            return ['long' => true, 'end' => $longEnd];
+        }
+
+        return ['long' => false, 'end' => $shortEnd];
+    }
+
+    protected function getRecordEnd($response, $position, $nameOffset)
+    {
+        $length = strlen($response);
+        if ($length < $position + $nameOffset) {
+            return null;
+        }
+
+        $nameLength = ord($response[$position + $nameOffset - 1]);
+        $end = $position + $nameOffset + $nameLength;
+        // Current records may carry a nonzero byte between the name and the end marker.
+        if ($length >= $end + 3 && substr($response, $end + 1, 2) === "\xEF\xBE") {
+            return $end + 3;
+        }
+        if ($length >= $end + 2 && substr($response, $end, 2) === "\xEF\xBE") {
+            return $end + 2;
+        }
+
+        return null;
+    }
+
+    protected function parseServer($response, $position, $long)
+    {
+        $fieldShift = $long ? 4 : 0;
+        $playerShift = $long ? 3 : 0;
+        $nameLength = ord($response[$position + 29 + $fieldShift]);
+        $buffer = new Buffer(substr($response, $position + 13 + $fieldShift, 8), Buffer::NUMBER_TYPE_LITTLEENDIAN);
+        $time = $buffer->readFloat32();
+        $tps = $buffer->readFloat32();
+        if (!is_finite($time) || !is_finite($tps)) {
+            throw new Exception('Invalid SCUM server time or tick rate.');
+        }
+
+        $versionOffset = $position + 23 + $fieldShift;
+        $build = ord($response[$versionOffset]) |
+            (ord($response[$versionOffset + 1]) << 8) |
+            (ord($response[$versionOffset + 2]) << 16);
+
+        return [
+            'dedicated' => 1,
+            'mod' => 'scum',
+            'hostname' => trim(substr($response, $position + 30 + $fieldShift, $nameLength)),
+            'numplayers' => ord($response[$position + 9 + $playerShift]),
+            'maxplayers' => ord($response[$position + 10 + $playerShift]),
+            'flags' => ord($response[$position + 11 + $playerShift]),
+            'playstyle' => unpack('cvalue', $response[$position + 12 + $fieldShift])['value'],
+            'server_class' => ord($response[$position + 6]),
+            'record_format' => $long ? 'long' : 'short',
+            'time' => sprintf('%02d:%02d', (int)floor($time), (int)floor(($time - floor($time)) * 60)),
+            'tps' => $tps,
+            'version' => sprintf(
+                '1.%d.%d.%d.%d',
+                ord($response[$versionOffset + 5]),
+                ord($response[$versionOffset + 4]),
+                ord($response[$versionOffset + 3]),
+                $build >> 4
+            ),
+        ];
     }
 }
