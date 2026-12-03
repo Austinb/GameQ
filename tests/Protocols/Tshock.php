@@ -194,11 +194,12 @@ class Tshock extends Base
             $response = explode("\r\n\r\n", $cases[$name][0], 2);
             $chunked = '';
             foreach (str_split($response[1], 23) as $chunk) {
-                $chunked .= dechex(strlen($chunk)) . ";fixture=true\r\n" . $chunk . "\r\n";
+                $chunked .= '00000000000000000000' . dechex(strlen($chunk))
+                    . ";fixture=true\r\n" . $chunk . "\r\n";
             }
             $cases['chunked ' . $name] = [
                 "HTTP/1.1 200 OK\r\ntRaNsFeR-EnCoDiNg: ChUnKeD\r\n\r\n"
-                . $chunked . "0\r\nX-Fixture-Trailer: {ignored}\r\n\r\n",
+                . $chunked . "00000000000000000000\r\nX-Fixture-Trailer: {ignored}\r\n\r\n",
                 $cases[$name][1],
                 $cases[$name][2],
             ];

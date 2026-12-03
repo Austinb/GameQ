@@ -200,8 +200,11 @@ class Tshock extends Http
             if (!preg_match('/\A([0-9a-f]+)(?:;[^\r\n]*)?\r\z/i', $buffer->readString("\n"), $size)) {
                 throw new Exception('Invalid TShock HTTP chunk size.');
             }
-            $length = hexdec($size[1]);
-            if ($length > $buffer->getLength()) {
+            $length = filter_var('0x' . $size[1], FILTER_VALIDATE_INT, [
+                'flags' => FILTER_FLAG_ALLOW_HEX,
+                'options' => ['min_range' => 0, 'max_range' => $buffer->getLength()],
+            ]);
+            if ($length === false) {
                 throw new Exception('Incomplete TShock HTTP chunk.');
             }
             if ($length === 0) {
@@ -216,7 +219,7 @@ class Tshock extends Http
 
                 return $body;
             }
-            $body .= $buffer->read((int)$length);
+            $body .= $buffer->read($length);
             if ($buffer->read(2) !== "\r\n") {
                 throw new Exception('Invalid TShock HTTP chunk terminator.');
             }
