@@ -61,7 +61,7 @@
   "require-dev": {
     "ext-curl": "*",
     "ext-mbstring": "*",
-    "phpunit/phpunit": "^5.7 | ^6.0 | ^7.0 | ^8.0 | ^9.0",
+    "phpunit/phpunit": "^13.4.8",
     "phpunit/php-invoker": "*",
     "phpmd/phpmd": "@stable",
     "squizlabs/php_codesniffer": "^3.0 || ^4.0",
