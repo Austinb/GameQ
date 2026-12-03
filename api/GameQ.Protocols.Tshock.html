@@ -862,7 +862,8 @@
 
 	</table>
 		<div class="classLikeDescription">
-	<div class="description"><p>Tshock Protocol Class Result from this call should be a header + JSON response References:</p>
+	<div class="description"><p>Tshock Protocol Class Result from this call should be a header + JSON response
+Player and rule lists may be omitted by summary-only REST endpoints. References:</p>
 <ul>
 <li>
 <a href="https://tshock.atlassian.net/wiki/display/TSHOCKPLUGINS/REST+API+Endpoints#RESTAPIEndpoints-/status">https://tshock.atlassian.net/wiki/display/TSHOCKPLUGINS/REST+API+Endpoints#RESTAPIEndpoints-/status</a>
@@ -905,7 +906,7 @@
 			</div>
 
 		<div class="classLikeSection">
-			<b>Located at</b> <a href="source-GameQ.Protocols.Tshock.html#36" title="Go to source code">GameQ/Protocols/Tshock.php</a><br>
+			<b>Located at</b> <a href="source-GameQ.Protocols.Tshock.html#37" title="Go to source code">GameQ/Protocols/Tshock.php</a><br>
 		</div>
 
 
@@ -926,7 +927,7 @@
 			</td>
 
 			<td class="table-cell">
-				<code><a href="source-GameQ.Protocols.Tshock.html#91-156" title="Go to source code">processResponse</a>(): array</code>
+				<code><a href="source-GameQ.Protocols.Tshock.html#92-147" title="Go to source code">processResponse</a>(): array</code>
 
 
 	<div class="expandable-collapsedView">
@@ -957,6 +958,32 @@
 			</td>
 		<td class="table-anchor">
 			<a href="#_processResponse">#</a>
+		</td>
+	</tr>
+	<tr class="expandable collapsed" data-order="processRules" id="_processRules">
+			<td class="table-cell table-shrink">
+				<code class="nowrap">
+					
+	protected
+					
+					
+				</code>
+			</td>
+
+			<td class="table-cell">
+				<code><a href="source-GameQ.Protocols.Tshock.html#149-165" title="Go to source code">processRules</a>(<span><a href="stdClass.html"><span title="stdClass">stdClass</span></a> <var>$json</var></span>): array</code>
+
+
+
+	<div class="expandable-expandedView">
+
+
+
+
+	</div>
+			</td>
+		<td class="table-anchor">
+			<a href="#_processRules">#</a>
 		</td>
 	</tr>
 		</table>
@@ -1017,7 +1044,7 @@
 			</td>
 
 			<td class="table-cell">
-<code><var><a href="source-GameQ.Protocols.Tshock.html#38-45" title="Go to source code">$packets</a></var> = [
+<code><var><a href="source-GameQ.Protocols.Tshock.html#39-46" title="Go to source code">$packets</a></var> = [
 	<b><span class="active" title="GameQ\Protocols\Tshock">self</span></b>::PACKET_STATUS =&gt; <span class="php-str">"GET /v2/server/status?players=true&amp;rules=true HTTP/1.0\r\nAccept: */*\r\n\r\n"</span>,
 ]</code>
 				
@@ -1043,7 +1070,7 @@
 			</td>
 
 			<td class="table-cell">
-<code><var><a href="source-GameQ.Protocols.Tshock.html#47-52" title="Go to source code">$protocol</a></var> = <span class="php-str">'tshock'</span></code>
+<code><var><a href="source-GameQ.Protocols.Tshock.html#48-53" title="Go to source code">$protocol</a></var> = <span class="php-str">'tshock'</span></code>
 				
 
 	<div class="expandable-expandedView">
@@ -1067,7 +1094,7 @@
 			</td>
 
 			<td class="table-cell">
-<code><var><a href="source-GameQ.Protocols.Tshock.html#54-59" title="Go to source code">$name</a></var> = <span class="php-str">'tshock'</span></code>
+<code><var><a href="source-GameQ.Protocols.Tshock.html#55-60" title="Go to source code">$name</a></var> = <span class="php-str">'tshock'</span></code>
 				
 
 	<div class="expandable-expandedView">
@@ -1091,7 +1118,7 @@
 			</td>
 
 			<td class="table-cell">
-<code><var><a href="source-GameQ.Protocols.Tshock.html#61-66" title="Go to source code">$name_long</a></var> = <span class="php-str">"Tshock"</span></code>
+<code><var><a href="source-GameQ.Protocols.Tshock.html#62-67" title="Go to source code">$name_long</a></var> = <span class="php-str">"Tshock"</span></code>
 				
 
 	<div class="expandable-expandedView">
@@ -1115,7 +1142,7 @@
 			</td>
 
 			<td class="table-cell">
-<code><var><a href="source-GameQ.Protocols.Tshock.html#68-89" title="Go to source code">$normalize</a></var> = [
+<code><var><a href="source-GameQ.Protocols.Tshock.html#69-90" title="Go to source code">$normalize</a></var> = [
 	<span class="php-str">'general'</span> =&gt; [
 		<span class="php-str">'dedicated'</span> =&gt; <span class="php-str">'dedicated'</span>,
 		<span class="php-str">'hostname'</span> =&gt; <span class="php-str">'hostname'</span>,
