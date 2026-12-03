@@ -37,6 +37,10 @@ $GameQ->addServer([
 ]);
 $results = $GameQ->process();
 ```
+
+For Counter-Strike 2 servers, use `'type' => 'cs2'`. CS2 uses the standard Valve A2S query protocol;
+the existing `'csgo'` type remains compatible. Player details depend on what the server exposes.
+
 Need more? See the [Examples](https://github.com/Austinb/GameQ/wiki/Examples-v3) as well as the [Documentation](https://austinb.github.io/GameQ/api/).
 
 ## Contributing 
