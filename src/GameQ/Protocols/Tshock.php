@@ -24,6 +24,7 @@ use GameQ\Result;
  * Tshock Protocol Class
  *
  * Result from this call should be a header + JSON response
+ * Player and rule lists may be omitted by summary-only REST endpoints.
  *
  * References:
  * - https://tshock.atlassian.net/wiki/display/TSHOCKPLUGINS/REST+API+Endpoints#RESTAPIEndpoints-/status
@@ -129,29 +130,37 @@ class Tshock extends Http
         $result->add('maxplayers', $json->maxplayers);
 
         // Parse players
-        foreach ($json->players as $player) {
-            $result->addPlayer('nickname', $player->nickname);
-            $result->addPlayer('username', $player->username);
-            $result->addPlayer('group', $player->group);
-            $result->addPlayer('active', (int)$player->active);
-            $result->addPlayer('state', $player->state);
-            $result->addPlayer('team', $player->team);
+        if (isset($json->players)) {
+            foreach ($json->players as $player) {
+                $result->addPlayer('nickname', $player->nickname);
+                $result->addPlayer('username', $player->username);
+                $result->addPlayer('group', $player->group);
+                $result->addPlayer('active', (int)$player->active);
+                $result->addPlayer('state', $player->state);
+                $result->addPlayer('team', $player->team);
+            }
         }
 
-        // Make rules into simple array
-        $rules = [];
-
-        // Parse rules
-        foreach ($json->rules as $rule => $value) {
-            // Add rule but convert boolean into int (0|1)
-            $rules[$rule] = (is_bool($value)) ? (int)$value : $value;
-        }
-
-        // Add rules
-        $result->add('rules', $rules);
-
-        unset($rules, $rule, $player, $value);
+        $result->add('rules', $this->processRules($json));
 
         return $result->fetch();
+    }
+
+    /**
+     * @param \stdClass $json
+     * @return array
+     */
+    protected function processRules(\stdClass $json)
+    {
+        $rules = [];
+
+        if (isset($json->rules)) {
+            foreach ($json->rules as $rule => $value) {
+                // Add rule but convert boolean into int (0|1)
+                $rules[$rule] = (is_bool($value)) ? (int)$value : $value;
+            }
+        }
+
+        return $rules;
     }
 }
