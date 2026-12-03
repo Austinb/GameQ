@@ -61,4 +61,59 @@ class Native extends TestBase
 
         $this->assertFalse($result);
     }
+
+    /**
+     * Test that a closed socket does not cause a TypeError
+     */
+    public function testWriteToClosedSocket()
+    {
+        $query = new \GameQ\Query\Native();
+        $query->socket = fopen('php://temp', 'r+');
+        fclose($query->socket);
+
+        $this->assertFalse($query->write('data'));
+    }
+
+    /**
+     * Test that non-stream resources are not passed to fwrite
+     */
+    public function testWriteToNonStreamResource()
+    {
+        $query = new \GameQ\Query\Native();
+        $query->socket = stream_context_create();
+
+        $this->assertFalse($query->write('data'));
+    }
+
+    /**
+     * Test that a disconnected socket returns false without an unsuppressed warning
+     */
+    public function testWriteToDisconnectedSocket()
+    {
+        $sockets = @stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, STREAM_IPPROTO_IP);
+        if ($sockets === false) {
+            $this->markTestSkipped('Socket pairs are not available.');
+        }
+
+        $query = new \GameQ\Query\Native();
+        $query->socket = $sockets[0];
+        fclose($sockets[1]);
+
+        $warnings = [];
+        set_error_handler(function ($severity, $message) use (&$warnings) {
+            if (error_reporting() & $severity) {
+                $warnings[] = $message;
+            }
+            return true;
+        });
+        try {
+            $result = $query->write('data');
+        } finally {
+            restore_error_handler();
+            fclose($query->socket);
+        }
+
+        $this->assertFalse($result);
+        $this->assertSame([], $warnings);
+    }
 }

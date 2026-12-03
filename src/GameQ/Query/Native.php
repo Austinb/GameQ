@@ -48,7 +48,7 @@ class Native extends Core
      *
      * @param string $data
      *
-     * @return int The number of bytes written
+     * @return int|false The number of bytes written, or false on failure
      * @throws \GameQ\Exception\Query
      */
     public function write($data)
@@ -59,8 +59,12 @@ class Native extends Core
                 $this->create();
             }
 
+            if (!is_resource($this->socket) || get_resource_type($this->socket) !== 'stream') {
+                return false;
+            }
+
             // Send the packet
-            return fwrite($this->socket, $data);
+            return @fwrite($this->socket, $data);
         } catch (\Exception $e) {
             throw new Exception($e->getMessage(), $e->getCode(), $e);
         }
