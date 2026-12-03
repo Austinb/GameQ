@@ -21,6 +21,8 @@ namespace GameQ\Protocols;
 /**
  * Call of Duty Protocol Class
  *
+ * Shared normalization for Quake3-based Call of Duty games.
+ *
  * @package GameQ\Protocols
  *
  * @author  Wilson Jesus <>
@@ -40,4 +42,16 @@ class Cod extends Quake3
      * @var string
      */
     protected $name_long = "Call of Duty";
+
+    /**
+     * @return array
+     */
+    public function getNormalize()
+    {
+        $normalize = parent::getNormalize();
+        $normalize['general']['gametype'] = 'g_gametype';
+        $normalize['general']['mod'] = ['_Mod', 'fs_game'];
+
+        return $normalize;
+    }
 }
