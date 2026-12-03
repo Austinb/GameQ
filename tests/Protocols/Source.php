@@ -121,15 +121,15 @@ class Source extends Base
     /**
      * @dataProvider infoChallengeModes
      */
-    public function testInfoQueryChallengeHandling($mode, $retry, $has_info, $online)
+    public function testInfoQueryChallengeHandling($mode, array $expected)
     {
         if (DIRECTORY_SEPARATOR !== '/') {
             $this->markTestSkipped('The local UDP fixture requires a POSIX shell.');
         }
-        $challenge = "\x01%s\x04";
+        $rules_challenge = "\x01%s\x04";
         $process = proc_open(
             'exec ' . escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/Fixtures/Source/UdpServer.php')
-            . ' ' . escapeshellarg($mode) . ' ' . escapeshellarg(base64_encode($challenge)),
+            . ' ' . escapeshellarg($mode) . ' ' . escapeshellarg(base64_encode($rules_challenge)),
             [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
             $pipes
         );
@@ -138,42 +138,38 @@ class Source extends Base
         try {
             fclose($pipes[0]);
             unset($pipes[0]);
-            stream_set_timeout($pipes[1], 5);
-            $address = trim((string)fgets($pipes[1]));
+            $address = $this->readFixtureLine($pipes[1]);
             $this->assertNotSame('', $address, 'Local A2S fixture did not become ready.');
 
             $gameq = new \GameQ\GameQ();
-            $gameq->setOption('debug', $online);
+            $gameq->setOption('debug', $expected['online']);
             $gameq->setOption('timeout', 1);
             $gameq->setOption('stream_timeout', 100000);
             $gameq->removeFilter('normalize');
             $gameq->addServer(['id' => 'fixture', 'type' => 'cs16', 'host' => $address]);
             $results = $gameq->process();
 
-            $expected = "\xFF\xFF\xFF\xFF\x54Source Engine Query\x00";
-            $request = base64_decode(trim((string)fgets($pipes[1])), true);
-            $this->assertSame($expected, $request);
-            if ($retry) {
-                $read = [$pipes[1]];
-                $write = $except = null;
-                $this->assertSame(1, stream_select($read, $write, $except, 1), 'Expected challenged INFO.');
-                $request = base64_decode(trim((string)fgets($pipes[1])), true);
-                $this->assertSame($expected . "\x05%s\x08", $request, 'Use the INFO token, not the RULES token.');
+            $plain_info = "\xFF\xFF\xFF\xFF\x54Source Engine Query\x00";
+            $request = base64_decode($this->readFixtureLine($pipes[1]), true);
+            $this->assertSame($plain_info, $request);
+            if ($expected['follow_up']) {
+                $request = base64_decode($this->readFixtureLine($pipes[1]), true);
+                $this->assertSame($plain_info . "\x05%s\x08", $request, 'Use the INFO token, not the RULES token.');
             }
             stream_set_blocking($pipes[1], false);
-            $this->assertSame('', stream_get_contents($pipes[1]), 'INFO must not be retried more than once.');
-            $this->assertSame($online, $results['fixture']['gq_online']);
-            if (!$online) {
+            $this->assertSame('', stream_get_contents($pipes[1]), 'Unexpected additional INFO request.');
+            $this->assertSame($expected['online'], $results['fixture']['gq_online']);
+            if (!$expected['online']) {
                 return;
             }
-            if ($has_info) {
+            if ($expected['has_info']) {
                 $this->assertSame('A2S fixture', $results['fixture']['hostname']);
                 $this->assertSame('de_dust2', $results['fixture']['map']);
             } else {
                 $this->assertArrayNotHasKey('hostname', $results['fixture']);
             }
 
-            if (!in_array($mode, ['no-challenge', 'info-only-challenge'], true)) {
+            if (!in_array($mode, ['no-rules-challenge', 'info-only-challenge'], true)) {
                 $this->assertCount(1, $results['fixture']['players']);
                 $this->assertSame(0, $results['fixture']['num_rules']);
             } else {
@@ -191,26 +187,51 @@ class Source extends Base
     public function infoChallengeModes()
     {
         return [
-            'preliminary challenge unanswered' => ['no-challenge', false, true, true],
-            'INFO requires its own challenge' => ['challenge', true, true, true],
-            'INFO challenge works without a RULES challenge' => ['info-only-challenge', true, true, true],
-            'Reunion needs only one plain INFO' => ['reunion', false, true, true],
-            'silence does not trigger a retry' => ['no-info', false, false, true],
-            'silence after challenge does not trigger another retry' => ['challenge-timeout', true, false, true],
-            'repeated challenges retain the parse error without looping' => ['rechallenge', true, false, false],
+            'preliminary challenge unanswered' => [
+                'no-rules-challenge', ['follow_up' => false, 'has_info' => true, 'online' => true],
+            ],
+            'INFO requires its own challenge' => [
+                'info-challenge', ['follow_up' => true, 'has_info' => true, 'online' => true],
+            ],
+            'INFO challenge works without a RULES challenge' => [
+                'info-only-challenge', ['follow_up' => true, 'has_info' => true, 'online' => true],
+            ],
+            'Reunion-style server needs only one plain INFO' => [
+                'plain-info', ['follow_up' => false, 'has_info' => true, 'online' => true],
+            ],
+            'silence does not trigger a follow-up' => [
+                'silent-info', ['follow_up' => false, 'has_info' => false, 'online' => true],
+            ],
+            'silence after authentication does not trigger another follow-up' => [
+                'silent-follow-up', ['follow_up' => true, 'has_info' => false, 'online' => true],
+            ],
+            'repeated challenges retain the parse error without looping' => [
+                'repeated-info-challenge', ['follow_up' => true, 'has_info' => false, 'online' => false],
+            ],
         ];
+    }
+
+    protected function readFixtureLine($pipe)
+    {
+        $read = [$pipe];
+        $write = $except = null;
+        $this->assertSame(1, stream_select($read, $write, $except, 5), 'Timed out waiting for the local A2S fixture.');
+        $line = fgets($pipe);
+        $this->assertNotSame(false, $line, 'The local A2S fixture closed its output unexpectedly.');
+
+        return trim($line);
     }
 
     /**
      * @dataProvider infoResponseFraming
      */
-    public function testInfoRetryRespectsResponseFraming($protocol_class, array $responses)
+    public function testInfoFollowUpRespectsResponseFraming($protocol_class, array $responses)
     {
         $protocol = new $protocol_class();
         $protocol->challengeParseAndApply(new \GameQ\Buffer("\xFF\xFF\xFF\xFF\x41\x01%s\x04"));
         $packets = $protocol->getPacket();
         $challenge = "\xFF\xFF\xFF\xFF\x41\x05%s\x08";
-        $this->assertSame([], $protocol->getRetryPackets(array_merge([$challenge], $responses)));
+        $this->assertSame([], $protocol->getFollowUpPackets(array_merge([$challenge], $responses)));
         $this->assertSame($packets, $protocol->getPacket());
         $protocol->packetResponse($responses);
         $result = $protocol->processResponse();
@@ -246,7 +267,7 @@ class Source extends Base
     public function testMalformedRepliesKeepParseErrors(array $responses)
     {
         $this->stub->challengeParseAndApply(new \GameQ\Buffer("\xFF\xFF\xFF\xFF\x41\x01%s\x04"));
-        $this->assertSame([], $this->stub->getRetryPackets($responses));
+        $this->assertSame([], $this->stub->getFollowUpPackets($responses));
         $this->stub->packetResponse($responses);
         $this->expectException(\GameQ\Exception\Protocol::class);
         $this->stub->processResponse();
@@ -268,9 +289,9 @@ class Source extends Base
         $malformed = "\xFF\xFF\xFF\xFF\x41\x01";
         $this->assertSame(
             [\GameQ\Protocol::PACKET_DETAILS => \GameQ\Protocols\Source::A2S_INFO_REQUEST . "\x01\x02\x03\x04"],
-            $this->stub->getRetryPackets([$player, $challenge])
+            $this->stub->getFollowUpPackets([$player, $challenge])
         );
-        $responses = $this->stub->filterChallengeResponses([$player, $challenge, $malformed]);
+        $responses = $this->stub->filterConsumedResponses([$player, $challenge, $malformed]);
         $this->assertSame([$player, $malformed], $responses);
         $this->stub->packetResponse($responses);
         $this->expectException(\GameQ\Exception\Protocol::class);

@@ -294,7 +294,7 @@ class GameQ extends TestBase
         try {
             $method->invoke($this->stub);
             $this->assertSame(array_values($server->protocol()->getPacket('!challenge')), $writes);
-            $this->assertSame(1, $reads, 'Non-Source protocols must not add a retry read round.');
+            $this->assertSame(1, $reads, 'Non-Source protocols must not add a follow-up read round.');
             $this->assertSame([$response], $server->protocol()->packetResponse());
             $result = $server->protocol()->processResponse();
             $this->assertSame('fixture', $result['sv_hostname']);

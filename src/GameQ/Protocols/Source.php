@@ -128,8 +128,8 @@ class Source extends Protocol
     ];
 
     /**
-     * Render outgoing queries without changing the stored challenge templates.
-     * If no challenge was received, only INFO can be sent without a token.
+     * Skip unresolved player/rule requests without changing the stored templates.
+     * INFO negotiates its own challenge independently.
      *
      * @param array|string $type
      * @return array|string
@@ -139,6 +139,7 @@ class Source extends Protocol
         $packets = parent::getPacket($type);
         if ($type === '!' . self::PACKET_CHALLENGE) {
             foreach ([self::PACKET_PLAYERS, self::PACKET_RULES] as $packet_type) {
+                // A valid binary token may itself contain "%s"; match only an unresolved placeholder.
                 if (isset($packets[$packet_type]) && substr($packets[$packet_type], 5) === '%s') {
                     unset($packets[$packet_type]);
                 }
@@ -149,7 +150,7 @@ class Source extends Protocol
     }
 
     /**
-     * Parse the challenge response and apply it to all the packet types
+     * Apply the preliminary challenge to player and rule requests, leaving INFO unchanged.
      *
      * @param \GameQ\Buffer $challenge_buffer
      * @return bool
@@ -179,7 +180,7 @@ class Source extends Protocol
         // Will hold the results when complete
         $results = [];
 
-        $packets = $this->responsePackets($this->packets_response);
+        $packets = $this->groupResponsePackets($this->packets_response);
 
         // Now that we have the packets sorted we need to iterate and process them
         foreach ($packets as $packet_id => $packet) {
@@ -219,7 +220,7 @@ class Source extends Protocol
      * @param array $responses
      * @return array
      */
-    public function getRetryPackets(array $responses = [])
+    public function getFollowUpPackets(array $responses = [])
     {
         if (!isset($this->packets[self::PACKET_DETAILS])
             || $this->packets[self::PACKET_DETAILS] !== self::A2S_INFO_REQUEST
@@ -227,10 +228,11 @@ class Source extends Protocol
             return [];
         }
 
-        $retry_packets = [];
+        $follow_up_packets = [];
+        // Engine detection during inspection must not change the normal parser's state.
         $protocol = clone $this;
         try {
-            foreach ($protocol->responsePackets($responses) as $packet_id => $packet) {
+            foreach ($protocol->groupResponsePackets($responses) as $packet_id => $packet) {
                 if (is_array($packet)) {
                     $packet = $protocol->processPackets($packet_id, $packet);
                 }
@@ -238,7 +240,7 @@ class Source extends Protocol
                     return [];
                 }
                 if (strlen($packet) === 5 && substr($packet, 0, 1) === "\x41") {
-                    $retry_packets = [self::PACKET_DETAILS => self::A2S_INFO_REQUEST . substr($packet, 1)];
+                    $follow_up_packets = [self::PACKET_DETAILS => self::A2S_INFO_REQUEST . substr($packet, 1)];
                 }
             }
         } catch (Exception $exception) {
@@ -246,7 +248,7 @@ class Source extends Protocol
             return [];
         }
 
-        return $retry_packets;
+        return $follow_up_packets;
     }
 
     /**
@@ -255,7 +257,7 @@ class Source extends Protocol
      * @param array $responses
      * @return array
      */
-    public function filterChallengeResponses(array $responses)
+    public function filterConsumedResponses(array $responses)
     {
         foreach ($responses as $key => $response) {
             if (strlen($response) === 9 && substr($response, 0, 5) === "\xFF\xFF\xFF\xFF\x41") {
@@ -269,13 +271,13 @@ class Source extends Protocol
     // Internal methods
 
     /**
-     * Sort single and split responses using the same framing for parsing and retries.
+     * Group single and split replies for parsing and INFO handshake inspection.
      *
      * @param array $responses
      * @return array
      * @throws \GameQ\Exception\Protocol
      */
-    protected function responsePackets(array $responses)
+    protected function groupResponsePackets(array $responses)
     {
         $packets = [];
         foreach ($responses as $response) {

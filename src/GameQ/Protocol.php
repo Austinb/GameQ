@@ -468,26 +468,26 @@ abstract class Protocol
     }
 
     /**
-     * Return packets to retry once after the initial query responses.
+     * Select one follow-up batch from the initial replies; an empty array sends nothing.
      *
-     * @codeCoverageIgnore
      * @SuppressWarnings(PHPMD.UnusedFormalParameter)
      *
      * @param array $responses
      * @return array
      */
-    public function getRetryPackets(array $responses = [])
+    public function getFollowUpPackets(array $responses = [])
     {
         return [];
     }
 
     /**
-     * Filter initial control replies after successfully sending a follow-up.
+     * Remove initial control replies consumed by a successfully sent follow-up.
+     * Leave other replies available for normal parsing.
      *
      * @param array $responses
      * @return array
      */
-    public function filterChallengeResponses(array $responses)
+    public function filterConsumedResponses(array $responses)
     {
         return $responses;
     }

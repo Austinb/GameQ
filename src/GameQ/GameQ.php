@@ -506,7 +506,7 @@ class GameQ
             [$sockets, $this->timeout, $this->stream_timeout]
         );
 
-        $responses = $this->doQueryRetries($sockets, $responses);
+        $responses = $this->doQueryFollowUps($sockets, $responses);
 
         // Iterate over the responses
         foreach ($responses as $socket_id => $response) {
@@ -538,44 +538,44 @@ class GameQ
     }
 
     /**
-     * Retry protocol-selected packets once, preserving sockets and prior responses.
+     * Send one response-driven follow-up batch, preserving sockets and prior responses.
      *
      * @param array $sockets
      * @param array $responses
      * @return array
      * @throws \Exception
      */
-    protected function doQueryRetries(array $sockets, array $responses)
+    protected function doQueryFollowUps(array $sockets, array $responses)
     {
-        $retry_sockets = [];
+        $follow_up_sockets = [];
         foreach ($sockets as $socket_id => $socket_data) {
             $server = $this->servers[$socket_data['server_id']];
-            $response = isset($responses[$socket_id]) ? $responses[$socket_id] : [];
-            $packets = $server->protocol()->getRetryPackets($response);
-            if (empty($packets)) {
+            $initial_responses = isset($responses[$socket_id]) ? $responses[$socket_id] : [];
+            $follow_up_packets = $server->protocol()->getFollowUpPackets($initial_responses);
+            if (empty($follow_up_packets)) {
                 continue;
             }
             try {
-                $this->writePackets($socket_data['socket'], $packets);
-                $retry_sockets[$socket_id] = $socket_data;
-                $responses[$socket_id] = $server->protocol()->filterChallengeResponses($response);
+                $this->writePackets($socket_data['socket'], $follow_up_packets);
+                $follow_up_sockets[$socket_id] = $socket_data;
+                $responses[$socket_id] = $server->protocol()->filterConsumedResponses($initial_responses);
             } catch (QueryException $exception) {
                 if ($this->debug) {
                     throw new \Exception($exception->getMessage(), $exception->getCode(), $exception);
                 }
             }
         }
-        if (empty($retry_sockets)) {
+        if (empty($follow_up_sockets)) {
             return $responses;
         }
-        $retries = call_user_func_array(
+        $follow_up_responses = call_user_func_array(
             [$this->query, 'getResponses'],
-            [$retry_sockets, $this->timeout, $this->stream_timeout]
+            [$follow_up_sockets, $this->timeout, $this->stream_timeout]
         );
-        foreach ($retries as $socket_id => $response) {
+        foreach ($follow_up_responses as $socket_id => $socket_responses) {
             $responses[$socket_id] = array_merge(
                 isset($responses[$socket_id]) ? $responses[$socket_id] : [],
-                $response
+                $socket_responses
             );
         }
 
@@ -583,7 +583,7 @@ class GameQ
     }
 
     /**
-     * @param object $socket
+     * @param object $socket Query backend exposing write().
      * @param array $packets
      * @throws \GameQ\Exception\Query
      */
