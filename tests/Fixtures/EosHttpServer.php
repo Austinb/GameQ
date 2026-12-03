@@ -1,4 +1,8 @@
 <?php
+/**
+ * Local EOS HTTP fixture. Advertises its ephemeral address on stdout and
+ * compresses JSON only when the client requests gzip.
+ */
 
 $server = stream_socket_server('tcp://127.0.0.1:0', $errno, $errstr);
 if ($server === false) {

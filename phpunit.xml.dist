@@ -11,6 +11,7 @@
     <testsuites>
         <testsuite name="GameQ v3 Test Suite">
             <directory suffix=".php">./tests/</directory>
+            <exclude>./tests/Fixtures/</exclude>
         </testsuite>
     </testsuites>
     <filter>
