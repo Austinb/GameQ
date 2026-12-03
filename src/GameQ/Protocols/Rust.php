@@ -30,7 +30,7 @@ use GameQ\Buffer;
 class Rust extends Source
 {
     /**
-     * Server keywords
+     * Server keywords and accepted value patterns. Empty patterns represent flags.
      *
      * mp - Max players
      * cp - Current players
@@ -46,22 +46,22 @@ class Rust extends Source
      * carbon - Carbon (https://carbonmod.gg/)
      * modded - Modded flag
      *
-     * @type array
+     * @var array
      */
     private $server_keywords = [
-        'mp',
-        'cp',
-        'qp',
-        'born',
-        'pt',
-        'h',
-        'v',
-        'cs',
-        'st',
-        'gm',
-        'oxide',
-        'carbon',
-        'modded'
+        'mp' => '[0-9]+',
+        'cp' => '[0-9]+',
+        'qp' => '[0-9]+',
+        'born' => '[0-9]+',
+        'pt' => 'rak|sw',
+        'h' => '[0-9a-f]+',
+        'v' => '[0-9]+',
+        'cs' => '[0-9]+',
+        'st' => 'ok|rst',
+        'gm' => '.+',
+        'oxide' => '',
+        'carbon' => '',
+        'modded' => ''
     ];
 
     /**
@@ -83,7 +83,9 @@ class Rust extends Source
         'training',
         'battlefield',
         'broyale',
-        'builds'
+        'builds',
+        'tut',
+        'premium'
     ];
 
     /**
@@ -142,6 +144,7 @@ class Rust extends Source
 
     /**
      * Parse ASCII Rust keywords, browser tags and regions.
+     * Invalid values remain unhandled; player counts must fit a nonnegative PHP integer.
      *
      * @param array $keywords
      */
@@ -156,6 +159,9 @@ class Rust extends Source
         foreach ($keywords as $gametag) {
             $parsed = false;
             $gametag = trim(strtolower($gametag));
+            if ($gametag === '') {
+                continue;
+            }
             if (in_array($gametag, $this->server_tags)) {
                 $parsed = true;
                 $result['server.tags'][] = $gametag;
@@ -163,14 +169,22 @@ class Rust extends Source
                 $parsed = true;
                 $result['region'] = strtoupper($gametag);
             } else {
-                foreach ($this->server_keywords as $server_keyword) {
-                    if (strpos($gametag, $server_keyword) === 0) {
-                        $parsed = true;
-                        if ($gametag == $server_keyword) {
-                            $result['server.keywords'][$gametag] = true;
-                        } else {
-                            $result['server.keywords'][$server_keyword] = substr($gametag, strlen($server_keyword));
+                foreach ($this->server_keywords as $server_keyword => $pattern) {
+                    if (preg_match('/^' . $server_keyword . '(' . $pattern . ')$/D', $gametag, $matches)) {
+                        $value = $matches[1];
+                        if (in_array($server_keyword, ['cp', 'mp'], true)) {
+                            $number = ltrim($value, '0');
+                            $maximum = (string)PHP_INT_MAX;
+                            // Compare decimal strings to avoid overflow during validation.
+                            if (strlen($number) > strlen($maximum)
+                                || (strlen($number) === strlen($maximum) && strcmp($number, $maximum) > 0)
+                            ) {
+                                break;
+                            }
                         }
+                        $parsed = true;
+                        $result['server.keywords'][$server_keyword] = $value === '' ? true : $value;
+                        break;
                     }
                 }
             }
