@@ -262,6 +262,51 @@ class Source extends Base
     }
 
     /**
+     * @dataProvider splitRulesResponses
+     */
+    public function testSplitRulesResponses($protocol_class, array $responses)
+    {
+        $protocol = new $protocol_class();
+        $protocol->packetResponse($responses);
+
+        $this->assertSame(
+            ['num_rules' => 2, 'hostname' => 'Split fixture', 'mp_timelimit' => '30'],
+            $protocol->processResponse()
+        );
+    }
+
+    public function splitRulesResponses()
+    {
+        $payload = "\xFF\xFF\xFF\xFFE\x02\x00hostname\x00Split fixture\x00mp_timelimit\x0030\x00";
+        $chunks = [substr($payload, 0, 16), substr($payload, 16, -2), substr($payload, -2)];
+        $header = "\xFE\xFF\xFF\xFF" . pack('V', 1);
+        $source = [];
+        $gold = [];
+        foreach ($chunks as $index => $chunk) {
+            $source[] = $header . "\x03" . chr($index) . pack('v', 1248) . $chunk;
+            $gold[] = $header . chr(($index << 4) | 3) . $chunk;
+        }
+
+        $cases = [];
+        foreach ([
+            'in order' => [0, 1, 2],
+            'first two swapped' => [1, 0, 2],
+            'short last fragment first' => [2, 0, 1],
+        ] as $name => $order) {
+            $cases['Source ' . $name] = [
+                \GameQ\Protocols\Source::class,
+                [$source[$order[0]], $source[$order[1]], $source[$order[2]]],
+            ];
+            $cases['GoldSource ' . $name] = [
+                \GameQ\Protocols\Cs16::class,
+                [$gold[$order[0]], $gold[$order[1]], $gold[$order[2]]],
+            ];
+        }
+
+        return $cases;
+    }
+
+    /**
      * @dataProvider malformedInfoReplies
      */
     public function testMalformedRepliesKeepParseErrors(array $responses)

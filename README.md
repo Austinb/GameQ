@@ -48,6 +48,9 @@ using that token, preserving any player and rule responses already received. Mis
 do not trigger another request. If the preliminary challenge goes unanswered, player and rule queries
 requiring its token are skipped, but INFO can still be queried.
 
+Split Source and GoldSource responses are reassembled in fragment order before their response header is removed,
+so out-of-order UDP delivery does not corrupt parsing.
+
 Need more? See the [Examples](https://github.com/Austinb/GameQ/wiki/Examples-v3) as well as the [Documentation](https://austinb.github.io/GameQ/api/).
 
 ## Contributing 
