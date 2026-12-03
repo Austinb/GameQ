@@ -573,6 +573,8 @@ class GameQ
             [$retry_sockets, $this->timeout, $this->stream_timeout]
         );
         foreach ($retries as $socket_id => $response) {
+            $server = $this->servers[$sockets[$socket_id]['server_id']];
+            $response = $server->protocol()->filterRetryResponses($response);
             $responses[$socket_id] = array_merge(
                 isset($responses[$socket_id]) ? $responses[$socket_id] : [],
                 $response
@@ -583,11 +585,11 @@ class GameQ
     }
 
     /**
-     * @param \GameQ\Query\Core $socket
+     * @param object $socket
      * @param array $packets
      * @throws \GameQ\Exception\Query
      */
-    protected function writePackets(Query\Core $socket, array $packets)
+    protected function writePackets($socket, array $packets)
     {
         foreach ($packets as $packet) {
             $socket->write($packet);

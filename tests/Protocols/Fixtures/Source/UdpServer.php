@@ -5,7 +5,9 @@
  * of challenged INFO while still accepting authenticated player/rule queries.
  */
 
-if (!isset($argv[1], $argv[2]) || !in_array($argv[1], ['no-challenge', 'challenge', 'reunion', 'no-info'], true)) {
+if (!isset($argv[1], $argv[2])
+    || !in_array($argv[1], ['no-challenge', 'challenge', 'reunion', 'no-info', 'retry-challenge'], true)
+) {
     fwrite(STDERR, "Expected an A2S fixture mode and a base64 challenge.\n");
     exit(1);
 }
@@ -38,7 +40,9 @@ while (($request = stream_socket_recvfrom($server, 1400, 0, $peer)) !== false &&
         echo base64_encode($request), "\n";
         flush();
         $expected = $argv[1] === 'challenge' ? $info . $challenge : $info;
-        if ($argv[1] !== 'no-info' && $request === $expected) {
+        if ($argv[1] === 'retry-challenge' && $request === $info) {
+            $response = "\xFF\xFF\xFF\xFF\x41\x05\x06\x07\x08";
+        } elseif ($argv[1] !== 'no-info' && $argv[1] !== 'retry-challenge' && $request === $expected) {
             $response = $infoResponse;
         }
     } elseif ($argv[1] !== 'no-challenge' && $request === "\xFF\xFF\xFF\xFF\x55" . $challenge) {

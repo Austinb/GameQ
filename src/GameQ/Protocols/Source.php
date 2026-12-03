@@ -251,6 +251,23 @@ class Source extends Protocol
         return [self::PACKET_DETAILS => self::A2S_INFO_REQUEST];
     }
 
+    /**
+     * Drop valid challenge control replies from the plain INFO retry only.
+     *
+     * @param array $responses
+     * @return array
+     */
+    public function filterRetryResponses(array $responses)
+    {
+        foreach ($responses as $key => $response) {
+            if (strlen($response) === 9 && substr($response, 0, 5) === "\xFF\xFF\xFF\xFF\x41") {
+                unset($responses[$key]);
+            }
+        }
+
+        return array_values($responses);
+    }
+
     // Internal methods
 
     /**

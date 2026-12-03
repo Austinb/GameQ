@@ -482,6 +482,17 @@ abstract class Protocol
     }
 
     /**
+     * Filter control replies received during the retry round.
+     *
+     * @param array $responses
+     * @return array
+     */
+    public function filterRetryResponses(array $responses)
+    {
+        return $responses;
+    }
+
+    /**
      * Method called to process query response data.  Each extending class has to have one of these functions.
      *
      * @return mixed
