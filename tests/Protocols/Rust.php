@@ -173,6 +173,36 @@ class Rust extends Base
     }
 
     /**
+     * @dataProvider playerCountCases
+     */
+    public function testPlayerCountResponseOrder($keywords, $playersFirst, $expected)
+    {
+        $info = "\xFF\xFF\xFF\xFFI\x11Rust Fixture\x00Procedural Map\x00rust\x00Rust\x00"
+            . pack('vCCC', 0, 1, 2, 0) . "dw\x00\x01" . "1.0\x00\x20" . $keywords . "\x00";
+        $player = "\x00Player\x00" . pack('V', 0) . pack('f', 0);
+        $players = "\xFF\xFF\xFF\xFFD\x02" . $player . $player;
+        $server = new \GameQ\Server(['type' => 'rust', 'host' => '127.0.0.1:28015']);
+        $server->protocol()->packetResponse($playersFirst ? [$players, $info] : [$info, $players]);
+        $result = $server->protocol()->processResponse();
+        $normalized = (new \GameQ\Filters\Normalize())->apply($result, $server);
+
+        $this->assertSame($expected, $result['num_players']);
+        $this->assertSame($expected, $normalized['gq_numplayers']);
+        $this->assertCount(2, $result['players']);
+    }
+
+    public function playerCountCases()
+    {
+        return [
+            'info before player list' => ['mp400,cp300', false, 300],
+            'player list before info' => ['mp400,cp300', true, 300],
+            'zero players' => ['mp400,cp0', false, 0],
+            'invalid keyword falls back to player list' => ['mp400,cp-1', false, 2],
+            'missing keyword falls back to player list' => ['mp400', false, 2],
+        ];
+    }
+
+    /**
      * Test responses for Rust
      *
      * @dataProvider loadData

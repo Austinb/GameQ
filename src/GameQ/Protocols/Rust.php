@@ -154,6 +154,20 @@ class Rust extends Source
      */
     protected $name_long = "Rust";
 
+    public function processResponse()
+    {
+        $results = parent::processResponse();
+        if (isset($results['server.keywords']) && is_array($results['server.keywords'])) {
+            foreach (['cp' => 'num_players', 'mp' => 'max_players'] as $keyword => $key) {
+                if (isset($results['server.keywords'][$keyword])) {
+                    $results[$key] = intval($results['server.keywords'][$keyword]);
+                }
+            }
+        }
+
+        return $results;
+    }
+
     /**
      * Processing of server tags and more correct indication of the current number of players and the maximum number of players
      *
@@ -170,12 +184,6 @@ class Rust extends Source
 
             if (sizeof($keywords) > 0) {
                 $results = array_merge($results, $this->parseKeywords($keywords));
-
-                foreach (['cp' => 'num_players', 'mp' => 'max_players'] as $keyword => $key) {
-                    if (isset($results['server.keywords'][$keyword])) {
-                        $results[$key] = intval($results['server.keywords'][$keyword]);
-                    }
-                }
             }
         }
 
