@@ -25,6 +25,84 @@ use GameQ\Protocols\Source as SourceProtocol;
 class SourceChallenges extends Base
 {
     /**
+     * @dataProvider delayedSourceProtocols
+     */
+    public function testDelayedFirstReply($type)
+    {
+        if (DIRECTORY_SEPARATOR !== '/') {
+            $this->markTestSkipped('The local UDP fixture requires a POSIX shell.');
+        }
+        $process = proc_open(
+            'exec ' . escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/Fixtures/Source/UdpServer.php')
+            . ' delayed-info ' . escapeshellarg(base64_encode('test')),
+            [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
+            $pipes
+        );
+        $this->assertTrue(is_resource($process), 'Unable to start the local A2S fixture.');
+
+        try {
+            fclose($pipes[0]);
+            unset($pipes[0]);
+            $address = $this->readFixtureLine($pipes[1]);
+            $gameq = new \GameQ\GameQ();
+            $gameq->setOption('timeout', 1);
+            $gameq->addServer(['id' => 'fixture', 'type' => $type, 'host' => $address]);
+
+            $result = $gameq->process()['fixture'];
+            $this->assertTrue($result['gq_online']);
+            $this->assertSame('A2S fixture', $result['gq_hostname']);
+            $this->assertSame('de_dust2', $result['gq_mapname']);
+        } finally {
+            foreach ($pipes as $pipe) {
+                fclose($pipe);
+            }
+            proc_terminate($process);
+            proc_close($process);
+        }
+    }
+
+    public function delayedSourceProtocols()
+    {
+        return [['tf2'], ['gmod']];
+    }
+
+    public function testSilentSourceRespectsQueryTimeout()
+    {
+        if (DIRECTORY_SEPARATOR !== '/') {
+            $this->markTestSkipped('The local UDP fixture requires a POSIX shell.');
+        }
+        $process = proc_open(
+            'exec ' . escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/Fixtures/Source/UdpServer.php')
+            . ' silent-data ' . escapeshellarg(base64_encode('test')),
+            [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
+            $pipes
+        );
+        $this->assertTrue(is_resource($process), 'Unable to start the local A2S fixture.');
+
+        try {
+            fclose($pipes[0]);
+            unset($pipes[0]);
+            $address = $this->readFixtureLine($pipes[1]);
+            $gameq = new \GameQ\GameQ();
+            $gameq->setOption('timeout', 1);
+            $gameq->addServer(['id' => 'fixture', 'type' => 'tf2', 'host' => $address]);
+
+            $start = microtime(true);
+            $result = $gameq->process()['fixture'];
+            $elapsed = microtime(true) - $start;
+            $this->assertFalse($result['gq_online']);
+            $this->assertGreaterThanOrEqual(1, $elapsed);
+            $this->assertLessThan(2, $elapsed);
+        } finally {
+            foreach ($pipes as $pipe) {
+                fclose($pipe);
+            }
+            proc_terminate($process);
+            proc_close($process);
+        }
+    }
+
+    /**
      * @dataProvider reusableChallengeProtocols
      */
     public function testChallengeCanBeReplaced($class, array $challenges, array $expected)

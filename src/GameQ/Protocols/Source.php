@@ -128,6 +128,17 @@ class Source extends Protocol
     ];
 
     /**
+     * Wait for the first reply up to the query timeout.
+     *
+     * @param array $responses
+     * @return bool
+     */
+    public function hasPendingResponse(array $responses)
+    {
+        return empty($responses);
+    }
+
+    /**
      * Skip unresolved player/rule requests without changing the stored templates.
      * INFO negotiates its own challenge independently.
      *

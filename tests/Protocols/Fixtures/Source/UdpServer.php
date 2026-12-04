@@ -12,7 +12,7 @@ if (!isset($argv[1], $argv[2])
             'compressed-rules', 'compressed-rules-reordered',
             'players-challenge', 'rules-challenge', 'players-rules-challenge', 'all-queries-challenge',
             'repeated-players-challenge', 'repeated-rules-challenge',
-            'reuse-rotating', 'reuse-no-challenge', 'reuse-silent',
+            'reuse-rotating', 'reuse-no-challenge', 'reuse-silent', 'delayed-info', 'silent-data',
         ],
         true
     )
@@ -63,6 +63,9 @@ $round = 0;
 while (($request = stream_socket_recvfrom($server, 1400, 0, $peer)) !== false && $request !== '') {
     echo base64_encode($request), "\n";
     flush();
+    if ($mode === 'silent-data' && $request !== "\xFF\xFF\xFF\xFF\x56\x00\x00\x00\x00") {
+        continue;
+    }
     $response = '';
     $responses = [];
     if ($request === "\xFF\xFF\xFF\xFF\x56\x00\x00\x00\x00") {
@@ -87,6 +90,9 @@ while (($request = stream_socket_recvfrom($server, 1400, 0, $peer)) !== false &&
                 $response = "\xFF\xFF\xFF\xFF\x41\x09\x0a\x0b\x0c";
             }
         } elseif ($mode !== 'silent-info' && $request === $info) {
+            if ($mode === 'delayed-info') {
+                usleep(350000);
+            }
             $response = $infoResponse;
         }
     } elseif ($answersRulesChallenge && substr($request, 0, 5) === "\xFF\xFF\xFF\xFF\x55") {
