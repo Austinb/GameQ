@@ -19,7 +19,10 @@
 namespace GameQ\Protocols;
 
 /**
- * Class rFactor2
+ * rFactor 2 uses the client port plus 2 as its default query port.
+ * Set the query_port option if the server uses a different query port.
+ * Previously, rfactor2 queried the host port directly. If the host contained
+ * the query port, use the client port as the host and set query_port explicitly.
  *
  * @package GameQ\Protocols
  * @author Austin Bischoff <austin@codebeard.com>
@@ -40,4 +43,9 @@ class Rfactor2 extends Source
      * @var string
      */
     protected $name_long = "rFactor2";
+
+    /**
+     * @var int
+     */
+    protected $port_diff = 2;
 }
