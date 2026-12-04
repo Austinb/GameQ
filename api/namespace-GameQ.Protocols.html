@@ -663,6 +663,11 @@
 						</a>
 					</li>
 					<li>
+						<a href="GameQ.Protocols.Satisfactory.html">
+							Satisfactory
+						</a>
+					</li>
+					<li>
 						<a href="GameQ.Protocols.Sco.html">
 							Sco
 						</a>
@@ -1526,6 +1531,18 @@ the query port, use the client port as the host and set query_port explicitly.</
 				<td class="table-cell" colspan="1"><a href="GameQ.Protocols.Samp.html">Samp</a></td>
 				<td class="table-cell"><p>San Andreas Multiplayer Protocol Class (samp) Note:
 Player information will not be returned if player count is over 256</p>
+</td>
+			</tr>
+			<tr>
+				<td class="table-cell" colspan="1"><a href="GameQ.Protocols.Satisfactory.html">Satisfactory</a></td>
+				<td class="table-cell"><p>Satisfactory's lightweight UDP query and optional authenticated HTTPS API. Set api_token to a server-generated application token to request player counts.
+HTTPS uses the query port and verifies the certificate. For a self-signed
+certificate, set https_ca_file to its trusted PEM file and https_peer_name to
+its certificate name. Because GameQ resolves hostnames to IP addresses, set
+https_peer_name for a trusted hostname certificate as well.
+The HTTP Host header uses the configured hostname or IP address.
+HTTPS failures are returned in api_error; UDP status remains available.
+HTTPS requests run concurrently with a shared GameQ timeout after UDP queries.</p>
 </td>
 			</tr>
 			<tr>

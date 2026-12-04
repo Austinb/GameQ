@@ -150,6 +150,7 @@
 			<url><loc>GameQ.Protocols.Risingstorm2.html</loc></url>
 			<url><loc>GameQ.Protocols.Rust.html</loc></url>
 			<url><loc>GameQ.Protocols.Samp.html</loc></url>
+			<url><loc>GameQ.Protocols.Satisfactory.html</loc></url>
 			<url><loc>GameQ.Protocols.Sco.html</loc></url>
 			<url><loc>GameQ.Protocols.Scum.html</loc></url>
 			<url><loc>GameQ.Protocols.Serioussam.html</loc></url>
@@ -185,7 +186,9 @@
 			<url><loc>GameQ.Protocols.Won.html</loc></url>
 			<url><loc>GameQ.Protocols.Wurm.html</loc></url>
 			<url><loc>GameQ.Protocols.Zomboid.html</loc></url>
+			<url><loc>GameQ.Query.AdditionalHttp.html</loc></url>
 			<url><loc>GameQ.Query.Core.html</loc></url>
+			<url><loc>GameQ.Query.Http.html</loc></url>
 			<url><loc>GameQ.Query.Native.html</loc></url>
 			<url><loc>GameQ.Result.html</loc></url>
 			<url><loc>GameQ.Server.html</loc></url>
@@ -329,6 +332,7 @@
 			<url><loc>source-GameQ.Protocols.Risingstorm2.html</loc></url>
 			<url><loc>source-GameQ.Protocols.Rust.html</loc></url>
 			<url><loc>source-GameQ.Protocols.Samp.html</loc></url>
+			<url><loc>source-GameQ.Protocols.Satisfactory.html</loc></url>
 			<url><loc>source-GameQ.Protocols.Sco.html</loc></url>
 			<url><loc>source-GameQ.Protocols.Scum.html</loc></url>
 			<url><loc>source-GameQ.Protocols.Serioussam.html</loc></url>
@@ -364,7 +368,9 @@
 			<url><loc>source-GameQ.Protocols.Won.html</loc></url>
 			<url><loc>source-GameQ.Protocols.Wurm.html</loc></url>
 			<url><loc>source-GameQ.Protocols.Zomboid.html</loc></url>
+			<url><loc>source-GameQ.Query.AdditionalHttp.html</loc></url>
 			<url><loc>source-GameQ.Query.Core.html</loc></url>
+			<url><loc>source-GameQ.Query.Http.html</loc></url>
 			<url><loc>source-GameQ.Query.Native.html</loc></url>
 			<url><loc>source-GameQ.Result.html</loc></url>
 			<url><loc>source-GameQ.Server.html</loc></url>
