@@ -21,6 +21,7 @@ namespace GameQ\Protocols;
 use GameQ\Buffer;
 use GameQ\Exception\Protocol as Exception;
 use GameQ\Protocol;
+use GameQ\Query\AdditionalHttp;
 use GameQ\Server;
 
 /**
@@ -32,11 +33,12 @@ use GameQ\Server;
  * its certificate name. Because GameQ resolves hostnames to IP addresses, set
  * https_peer_name for a trusted hostname certificate as well.
  * HTTPS failures are returned in api_error; UDP status remains available.
+ * HTTPS requests run concurrently with a shared GameQ timeout after UDP queries.
  *
  * @see https://satisfactory.wiki.gg/wiki/Dedicated_servers/Lightweight_Query_API
  * @see https://satisfactory.wiki.gg/wiki/Dedicated_servers/HTTPS_API
  */
-class Satisfactory extends Protocol
+class Satisfactory extends Protocol implements AdditionalHttp
 {
     protected $protocol = 'satisfactory';
     protected $name = 'satisfactory';
@@ -69,19 +71,7 @@ class Satisfactory extends Protocol
             throw new Exception('Invalid Satisfactory response count.');
         }
 
-        $result = $this->parseStatus($this->packets_response[0]);
-        if (array_key_exists('api_token', $this->options)) {
-            try {
-                $gameState = $this->queryGameState();
-                $result['numplayers'] = $gameState['numConnectedPlayers'];
-                $result['maxplayers'] = $gameState['playerLimit'];
-                $result['game_state'] = $gameState;
-            } catch (Exception $exception) {
-                $result['api_error'] = $exception->getMessage();
-            }
-        }
-
-        return $result;
+        return $this->parseStatus($this->packets_response[0]);
     }
 
     /**
@@ -123,43 +113,57 @@ class Satisfactory extends Protocol
         ];
     }
 
-    /**
-     * @return array
-     * @throws Exception
-     */
-    protected function queryGameState()
+    public function additionalHttpRequest(array &$result)
     {
+        if (empty($result['gq_online']) || !array_key_exists('api_token', $this->options)) {
+            return null;
+        }
         $token = $this->options['api_token'];
         if (!is_string($token) || !preg_match('/\A[\x21-\x7e]+\z/D', $token)) {
-            throw new Exception('Invalid Satisfactory API token.');
+            $result['api_error'] = 'Invalid Satisfactory API token.';
+            return null;
         }
         if ($this->server === null) {
-            throw new Exception('Satisfactory HTTPS target is not initialized.');
+            $result['api_error'] = 'Satisfactory HTTPS target is not initialized.';
+            return null;
         }
-        $context = stream_context_create([
-            'ssl' => $this->httpsOptions(),
-            'http' => [
-                'method' => 'POST',
-                'header' => "Content-Type: application/json\r\nAuthorization: Bearer " . $token . "\r\n",
-                'content' => '{"function":"QueryServerState"}',
-                'timeout' => 5,
-                'ignore_errors' => true,
-                'follow_location' => 0,
-            ],
-        ]);
-        $url = sprintf('https://%s:%d/api/v1', $this->server->ip, $this->server->port_query);
-        $response = @file_get_contents($url, false, $context);
-        if ($response === false || !isset($http_response_header[0])) {
-            throw new Exception('Satisfactory HTTPS state query failed.');
-        }
-        if (!preg_match('/^HTTP\/\S+ (\d{3})(?:\s|$)/', $http_response_header[0], $status)) {
-            throw new Exception('Invalid Satisfactory HTTPS status.');
-        }
-        if ($status[1] !== '200') {
-            throw new Exception('Satisfactory HTTPS state query returned HTTP ' . $status[1] . '.');
+        try {
+            $ssl = $this->httpsOptions();
+        } catch (Exception $exception) {
+            $result['api_error'] = $exception->getMessage();
+            return null;
         }
 
-        return $this->decodeGameState($response);
+        $host = $this->server->ip;
+        $body = '{"function":"QueryServerState"}';
+        return [
+            'host' => $host,
+            'port' => $this->server->port_query,
+            'ssl' => $ssl,
+            'request' => "POST /api/v1 HTTP/1.1\r\nHost: " . $host . ':' . $this->server->port_query
+                . "\r\nContent-Type: application/json\r\nAuthorization: Bearer " . $token
+                . "\r\nContent-Length: " . strlen($body) . "\r\nConnection: close\r\n\r\n" . $body,
+        ];
+    }
+
+    public function applyAdditionalHttpResponse(array &$result, array $response)
+    {
+        if (isset($response['error'])) {
+            $result['api_error'] = 'Satisfactory HTTPS state query failed: ' . $response['error'];
+            return;
+        }
+        if ($response['status'] !== 200) {
+            $result['api_error'] = 'Satisfactory HTTPS state query returned HTTP ' . $response['status'] . '.';
+            return;
+        }
+        try {
+            $gameState = $this->decodeGameState($response['body']);
+            $result['numplayers'] = $gameState['numConnectedPlayers'];
+            $result['maxplayers'] = $gameState['playerLimit'];
+            $result['game_state'] = $gameState;
+        } catch (Exception $exception) {
+            $result['api_error'] = $exception->getMessage();
+        }
     }
 
     private function httpsOptions()

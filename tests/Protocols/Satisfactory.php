@@ -126,18 +126,25 @@ class Satisfactory extends Base
 
     public function testHttpsPlayerCountsAreNormalized()
     {
-        $server = new Server(['type' => 'satisfactory', 'host' => '127.0.0.1:7777']);
-        $protocol = $this->getMockBuilder(\GameQ\Protocols\Satisfactory::class)
-            ->setConstructorArgs([['api_token' => 'token']])
-            ->setMethods(['queryGameState'])
-            ->getMock();
-        $protocol->expects($this->once())->method('queryGameState')
-            ->willReturn(['numConnectedPlayers' => 3, 'playerLimit' => 8]);
+        $server = new Server([
+            'type' => 'satisfactory',
+            'host' => '127.0.0.1:7777',
+            'options' => ['api_token' => 'token'],
+        ]);
+        $protocol = $server->protocol();
         $protocol->beforeSend($server);
         $response = file_get_contents(__DIR__ . '/Providers/Satisfactory/1_response.txt');
         $response = substr_replace($response, substr($protocol->getPacket(Protocol::PACKET_STATUS), 4, 8), 4, 8);
         $protocol->packetResponse([$response]);
-        $result = (new \GameQ\Filters\Normalize())->apply($protocol->processResponse(), $server);
+        $result = $protocol->processResponse();
+        $result['gq_online'] = true;
+        $request = $protocol->additionalHttpRequest($result);
+        $this->assertNotFalse(strpos($request['request'], "Authorization: Bearer token\r\n"));
+        $protocol->applyAdditionalHttpResponse($result, [
+            'status' => 200,
+            'body' => '{"data":{"serverGameState":{"numConnectedPlayers":3,"playerLimit":8}}}',
+        ]);
+        $result = (new \GameQ\Filters\Normalize())->apply($result, $server);
         $this->assertSame(3, $result['gq_numplayers']);
         $this->assertSame(8, $result['gq_maxplayers']);
     }
@@ -155,7 +162,105 @@ class Satisfactory extends Base
         $response = substr_replace($response, substr($protocol->getPacket(Protocol::PACKET_STATUS), 4, 8), 4, 8);
         $protocol->packetResponse([$response]);
         $result = $protocol->processResponse();
+        $result['gq_online'] = true;
+        $this->assertNull($protocol->additionalHttpRequest($result));
         $this->assertSame('Invalid Satisfactory API token.', $result['api_error']);
         $this->assertArrayNotHasKey('numplayers', $result);
+    }
+
+    public function testHttpsErrorsAndOfflineServers()
+    {
+        $server = new Server([
+            'type' => 'satisfactory',
+            'host' => '127.0.0.1:7777',
+            'options' => ['api_token' => 'token'],
+        ]);
+        $protocol = $server->protocol();
+        $protocol->beforeSend($server);
+        $result = ['gq_online' => false];
+        $this->assertNull($protocol->additionalHttpRequest($result));
+        $this->assertArrayNotHasKey('api_error', $result);
+
+        $result['gq_online'] = true;
+        $protocol->applyAdditionalHttpResponse($result, ['status' => 403, 'body' => '']);
+        $this->assertSame('Satisfactory HTTPS state query returned HTTP 403.', $result['api_error']);
+    }
+
+    public function testConcurrentHttpsQueries()
+    {
+        if (DIRECTORY_SEPARATOR !== '/' || !extension_loaded('openssl')) {
+            $this->markTestSkipped('The local HTTPS fixture requires OpenSSL and a POSIX shell.');
+        }
+        $key = openssl_pkey_new(['private_key_bits' => 2048]);
+        $csr = openssl_csr_new(['commonName' => 'GameQ fixture'], $key);
+        $certificate = openssl_csr_sign($csr, null, $key, 1);
+        $this->assertTrue(openssl_x509_export($certificate, $certPem));
+        $this->assertTrue(openssl_pkey_export($key, $keyPem));
+        $path = tempnam(sys_get_temp_dir(), 'gameq-tls-');
+        $this->assertNotFalse($path);
+        $this->assertNotFalse(file_put_contents($path, $certPem . $keyPem));
+        $processes = [];
+        $query = new \GameQ\GameQ();
+        $query->setOption('timeout', 1);
+        try {
+            foreach (['success', 'stall', 'stall', 'untrusted', 'wrong-peer', 'large'] as $index => $mode) {
+                $process = proc_open(
+                    'exec ' . escapeshellarg(PHP_BINARY) . ' '
+                    . escapeshellarg(__DIR__ . '/Fixtures/Satisfactory/HttpsServer.php')
+                    . ' ' . escapeshellarg($path) . ' ' . escapeshellarg($mode),
+                    [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
+                    $pipes
+                );
+                $this->assertTrue(is_resource($process), 'Unable to start HTTPS fixture.');
+                $processes[] = [$process, $pipes];
+                stream_set_timeout($pipes[1], 5);
+                $address = trim((string)fgets($pipes[1]));
+                $this->assertNotSame('', $address, 'HTTPS fixture did not become ready.');
+                $options = [
+                    'api_token' => 'test-token',
+                    'https_ca_file' => $path,
+                    'https_peer_name' => 'GameQ fixture',
+                ];
+                if ($mode === 'untrusted') {
+                    unset($options['https_ca_file']);
+                } elseif ($mode === 'wrong-peer') {
+                    $options['https_peer_name'] = 'wrong-host';
+                }
+                $query->addServer([
+                    'id' => 'fixture-' . $index,
+                    'type' => 'satisfactory',
+                    'host' => $address,
+                    'options' => $options,
+                ]);
+            }
+            $start = microtime(true);
+            $results = $query->process();
+            $elapsed = microtime(true) - $start;
+            $this->assertLessThan(2.5, $elapsed);
+            $this->assertTrue($results['fixture-0']['gq_online']);
+            $this->assertSame(3, $results['fixture-0']['gq_numplayers']);
+            $this->assertSame(8, $results['fixture-0']['gq_maxplayers']);
+            foreach ([1, 2] as $index) {
+                $this->assertTrue($results['fixture-' . $index]['gq_online']);
+                $this->assertNotFalse(strpos($results['fixture-' . $index]['api_error'], 'timed out'));
+                $this->assertNull($results['fixture-' . $index]['gq_numplayers']);
+            }
+            foreach ([3, 4] as $index) {
+                $this->assertTrue($results['fixture-' . $index]['gq_online']);
+                $this->assertNotFalse(strpos($results['fixture-' . $index]['api_error'], 'TLS connection failed'));
+                $this->assertNull($results['fixture-' . $index]['gq_numplayers']);
+            }
+            $this->assertSame(3, $results['fixture-5']['gq_numplayers']);
+            $this->assertSame(100000, strlen($results['fixture-5']['game_state']['padding']));
+        } finally {
+            foreach ($processes as $child) {
+                foreach ($child[1] as $pipe) {
+                    fclose($pipe);
+                }
+                proc_terminate($child[0]);
+                proc_close($child[0]);
+            }
+            unlink($path);
+        }
     }
 }

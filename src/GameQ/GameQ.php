@@ -338,12 +338,32 @@ class GameQ
         // Do packets for server(s) and get query responses
         $this->doQueries();
 
+        $parsed = [];
+        $requests = [];
+        foreach ($this->servers as $server_id => $server) {
+            $parsed[$server_id] = $this->doParseResponse($server);
+            $protocol = $server->protocol();
+            if ($protocol instanceof \GameQ\Query\AdditionalHttp) {
+                $request = $protocol->additionalHttpRequest($parsed[$server_id]);
+                if ($request !== null) {
+                    $requests[$server_id] = $request;
+                }
+            }
+        }
+
+        if (!empty($requests)) {
+            $responses = (new \GameQ\Query\Http())->requestAll($requests, $this->timeout);
+            foreach ($responses as $server_id => $response) {
+                $this->servers[$server_id]->protocol()->applyAdditionalHttpResponse($parsed[$server_id], $response);
+            }
+        }
+
         // Now we should have some information to process for each server
-        foreach ($this->servers as $server) {
+        foreach ($this->servers as $server_id => $server) {
             // @var $server \GameQ\Server
 
             // Parse the responses for this server
-            $result = $this->doParseResponse($server);
+            $result = $parsed[$server_id];
 
             // Apply the filters
             $result = array_merge($result, $this->doApplyFilters($result, $server));
