@@ -40,7 +40,9 @@ class Rust extends Source
      * h - Hash Assembly-CSharp.dll
      * v - Protocol version
      * cs - Build version
+     * ts - Team size
      * st - Status server (ok - Normal work, rst - Server restarting)
+     * $r - Ping region
      * gm - Game mode
      * oxide - Oxide/uMod (https://umod.org/)
      * carbon - Carbon (https://carbonmod.gg/)
@@ -56,8 +58,10 @@ class Rust extends Source
         'pt' => 'rak|sw',
         'h' => '[0-9a-f]+',
         'v' => '[0-9]+',
-        'cs' => '[0-9]+',
+        'cs' => '.+',
+        'ts' => '[0-9]+',
         'st' => 'ok|rst',
+        '$r' => '.+',
         'gm' => '.+',
         'oxide' => '',
         'carbon' => '',
@@ -85,7 +89,8 @@ class Rust extends Source
         'broyale',
         'builds',
         'tut',
-        'premium'
+        'premium',
+        'nexuszone'
     ];
 
     /**
@@ -101,6 +106,36 @@ class Rust extends Source
         'ea',
         'oc',
         'af'
+    ];
+
+    /**
+     * Server tags compressed (https://wiki.facepunch.com/rust/server-browser-tags)
+     *
+     * @type array
+     */
+    private $compressed_tags = [
+        'b' => 'biweekly',
+        'c' => 'creative',
+        'd' => 'training',
+        'e' => 'minigame',
+        'g' => 'gamemode',
+        'h' => 'hardcore',
+        'i' => 'battlefield',
+        'j' => 'broyale',
+        'k' => 'builds',
+        'm' => 'monthly',
+        'o' => 'oxide',
+        'p' => 'pve',
+        'q' => 'premium',
+        'r' => 'roleplay',
+        's' => 'softcore',
+        't' => 'tut',
+        'u' => 'primitive',
+        'v' => 'vanilla',
+        'w' => 'weekly',
+        'x' => 'nexuszone',
+        'y' => 'carbon',
+        'z' => 'modded',
     ];
 
     /**
@@ -127,10 +162,13 @@ class Rust extends Source
     protected function processDetails(Buffer $buffer)
     {
         $results = parent::processDetails($buffer);
+
         if (isset($results['keywords']) and strlen($results['keywords']) > 0) {
-            $keywords = explode(',', $results['keywords']);
+            $keywords = $this->expandCompressedTags(explode(',', $results['keywords']));
+
             if (sizeof($keywords) > 0) {
                 $results = array_merge($results, $this->parseKeywords($keywords));
+
                 foreach (['cp' => 'num_players', 'mp' => 'max_players'] as $keyword => $key) {
                     if (isset($results['server.keywords'][$keyword])) {
                         $results[$key] = intval($results['server.keywords'][$keyword]);
@@ -141,6 +179,37 @@ class Rust extends Source
 
         return $results;
     }
+
+    /**
+     * Processing of compressed server tags
+     *
+     * @param array $keywords
+     * @return array
+     */
+    private function expandCompressedTags(array $keywords)
+    {
+        $expanded = [];
+
+        foreach ($keywords as $token) {
+            $token = trim($token);
+
+            if (!preg_match('/^(?:\^[a-z])+$/', $token)) {
+                $expanded[] = $token;
+                continue;
+            }
+
+            preg_match_all('/\^([a-z])/', $token, $m);
+
+            foreach ($m[1] as $char) {
+                if (isset($this->compressed_tags[$char])) {
+                    $expanded[] = $this->compressed_tags[$char];
+                }
+            }
+        }
+
+        return $expanded;
+    }
+
 
     /**
      * Parse ASCII Rust keywords, browser tags and regions.
@@ -187,10 +256,10 @@ class Rust extends Source
      * @param string $gametag
      * @return array
      */
-    protected function parseServerKeyword($gametag)
+    protected function parseServerKeyword(string $gametag)
     {
         foreach ($this->server_keywords as $server_keyword => $pattern) {
-            if (!preg_match('/^' . $server_keyword . '(' . $pattern . ')$/D', $gametag, $matches)) {
+            if (!preg_match('/^' . preg_quote($server_keyword) . '(' . $pattern . ')$/D', $gametag, $matches)) {
                 continue;
             }
             $value = $matches[1];
