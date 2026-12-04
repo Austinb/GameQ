@@ -11,7 +11,9 @@ flush();
 $bodies = [
     'info' => '{"servername":"Fixture World","version":"1.0"}',
     'metrics' => '{"currentplayernum":3,"maxplayernum":32}',
-    'players' => '{"players":[{"name":"Fixture Player","ping":12}]}',
+    'players' => '{"players":[{"name":"Fixture Player","playerId":"fixture-id","level":20,"ping":12}]}',
+    'settings' => '{"ExpRate":1.5,"bIsPvP":true,"AdminPassword":"fixture-only",'
+        . '"ServerPassword":"fixture-only","nested":{"apiToken":"fixture-only","enabled":true}}',
 ];
 for ($iteration = 0; $iteration < 2; $iteration++) {
     $client = stream_socket_accept($server, 10);

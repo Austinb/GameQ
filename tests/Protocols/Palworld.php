@@ -82,6 +82,13 @@ class Palworld extends Base
                 $this->assertSame(3, $result['gq_numplayers']);
                 $this->assertSame(32, $result['gq_maxplayers']);
                 $this->assertSame('Fixture Player', $result['players'][0]['gq_name']);
+                $this->assertSame(12, $result['players'][0]['gq_ping']);
+                $this->assertSame('fixture-id', $result['players'][0]['playerId']);
+                $this->assertSame(20, $result['players'][0]['level']);
+                $this->assertSame(
+                    ['ExpRate' => 1.5, 'bIsPvP' => true, 'nested' => ['enabled' => true]],
+                    $result['settings']
+                );
                 $this->assertSame(8211, $result['gq_port_client']);
                 $this->assertSame($port, $result['gq_port_query']);
             }
@@ -119,14 +126,17 @@ class Palworld extends Base
         $info = $this->response(200, '{"servername":"Fixture","version":"1"}');
         $metrics = $this->response(200, '{"currentplayernum":0,"maxplayernum":32}');
         $players = $this->response(200, '{"players":[]}');
+        $settings = $this->response(200, '{"ExpRate":1.5}');
 
         return [
             'unauthorized' => [[$this->response(401, 'Unauthorized')]],
-            'missing response' => [[$info . $metrics]],
-            'truncated response' => [[$info . $metrics . substr($players, 0, -1)]],
-            'invalid JSON' => [[$info . $metrics . $this->response(200, '{')]],
-            'invalid player' => [[$info . $metrics . $this->response(200, '{"players":[{"name":1}]}')]],
-            'invalid metrics' => [[$info . $this->response(200, '{"currentplayernum":"0","maxplayernum":32}') . $players]],
+            'missing settings' => [[$info . $metrics . $players]],
+            'truncated response' => [[$info . $metrics . $players . substr($settings, 0, -1)]],
+            'invalid JSON' => [[$info . $metrics . $this->response(200, '{') . $settings]],
+            'invalid player' => [[$info . $metrics . $this->response(200, '{"players":[{"name":1}]}') . $settings]],
+            'invalid metrics' => [[$info . $this->response(200, '{"currentplayernum":"0","maxplayernum":32}')
+                . $players . $settings]],
+            'invalid settings' => [[$info . $metrics . $players . $this->response(200, '[]')]],
         ];
     }
 

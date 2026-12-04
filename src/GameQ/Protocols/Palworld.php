@@ -28,7 +28,9 @@ use GameQ\Server;
  * The REST port defaults to 8212; override it with options.query_port.
  * The API uses plaintext HTTP Basic authentication and should only be used
  * over a trusted network or a secure tunnel. It must not be exposed publicly.
- * Player records and captured responses can contain player IPs and IDs.
+ * Settings fields whose names contain password, secret or token are omitted
+ * from results. Raw packet captures are not filtered and, like player records,
+ * can contain sensitive data.
  *
  * https://docs.palworldgame.com/api/rest-api/palwold-rest-api/
  */
@@ -74,7 +76,7 @@ class Palworld extends Http
 
         $authorization = base64_encode('admin:' . $this->options['admin_password']);
         $this->requests = [];
-        foreach (['info', 'metrics', 'players'] as $endpoint) {
+        foreach (['info', 'metrics', 'players', 'settings'] as $endpoint) {
             $this->requests[] = sprintf(
                 "GET /v1/api/%s HTTP/1.1\r\nHost: %s:%d\r\nAuthorization: Basic %s\r\n"
                 . "Accept: application/json\r\nConnection: keep-alive\r\n\r\n",
@@ -89,7 +91,7 @@ class Palworld extends Http
 
     public function maxFollowUpRounds()
     {
-        return 2;
+        return 3;
     }
 
     public function hasPendingResponse(array $responses)
@@ -130,17 +132,19 @@ class Palworld extends Http
         }
 
         $responses = $this->readResponses($this->packets_response);
-        if (count($responses) !== 3) {
+        if (count($responses) !== 4) {
             throw new Exception('Incomplete Palworld REST response.');
         }
         $info = json_decode($responses[0], true);
         $metrics = json_decode($responses[1], true);
         $players = json_decode($responses[2], true);
+        $settings = json_decode($responses[3], true);
         if (!is_array($info) || !isset($info['servername'], $info['version'])
             || !is_string($info['servername']) || !is_string($info['version'])
             || !is_array($metrics) || !isset($metrics['currentplayernum'], $metrics['maxplayernum'])
             || !is_int($metrics['currentplayernum']) || !is_int($metrics['maxplayernum'])
             || !is_array($players) || !isset($players['players']) || !is_array($players['players'])
+            || !is_array($settings) || !is_object(json_decode($responses[3]))
         ) {
             throw new Exception('Invalid Palworld REST response.');
         }
@@ -150,7 +154,23 @@ class Palworld extends Http
             }
         }
 
-        return array_merge($info, $metrics, ['players' => $players['players']]);
+        return array_merge($info, $metrics, [
+            'players' => $players['players'],
+            'settings' => $this->filterSettings($settings),
+        ]);
+    }
+
+    private function filterSettings(array $settings)
+    {
+        foreach (array_keys($settings) as $key) {
+            if (preg_match('/password|secret|token/i', $key)) {
+                unset($settings[$key]);
+            } elseif (is_array($settings[$key])) {
+                $settings[$key] = $this->filterSettings($settings[$key]);
+            }
+        }
+
+        return $settings;
     }
 
     /**
