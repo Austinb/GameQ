@@ -75,6 +75,13 @@ class Gamespy3 extends Protocol
     protected $packetSplit = "/\\x00\\x00\\x01/m";
 
     /**
+     * Whether valid UTF-8 detail strings should bypass ISO-8859-1 conversion.
+     *
+     * @var bool
+     */
+    protected $preserveUtf8 = false;
+
+    /**
      * Parse the challenge response and apply it to all the packet types
      *
      * @param \GameQ\Buffer $challenge_buffer
@@ -244,7 +251,11 @@ class Gamespy3 extends Protocol
             if (strlen($key) == 0) {
                 break;
             }
-            $result->add($key, Str::isoToUtf8($buffer->readString()));
+            $value = $buffer->readString();
+            $result->add(
+                $key,
+                ($this->preserveUtf8 && preg_match('//u', $value) === 1) ? $value : Str::isoToUtf8($value)
+            );
         }
     }
 

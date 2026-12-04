@@ -127,6 +127,90 @@ class Normalize extends Base
     }
 
     /**
+     * @dataProvider minecraftResponses
+     */
+    public function testMinecraftNormalization($type, array $responses, array $mapping)
+    {
+        $server = new \GameQ\Server(['type' => $type, 'host' => '127.0.0.1:19132']);
+        $server->protocol()->packetResponse($responses);
+        $raw = $server->protocol()->processResponse();
+        $result = (new \GameQ\Filters\Normalize())->apply($raw, $server);
+
+        foreach ($mapping as $target => $source) {
+            $this->assertSame($raw[$source], $result['gq_' . $target]);
+        }
+        $this->assertCount(isset($raw['players']) ? count($raw['players']) : 0, $result['players']);
+        foreach ($result['players'] as $player) {
+            $this->assertSame($player['player'], $player['gq_name']);
+        }
+    }
+
+    public function minecraftResponses()
+    {
+        $queryMapping = [
+            'hostname' => 'hostname', 'gametype' => 'game_id', 'mapname' => 'map',
+            'numplayers' => 'numplayers', 'maxplayers' => 'maxplayers',
+        ];
+        $cases = [
+            'Java Query keeps player and summary normalization' => ['minecraft', 'Minecraft/1', $queryMapping],
+            'legacy PE keeps player and summary normalization' => ['minecraftpe', 'Minecraftpe/1', $queryMapping],
+            'Bedrock without ports keeps summary normalization' => [
+                'minecraftbe', 'Minecraftbe/3',
+                [
+                    'hostname' => 'motd_line_1', 'gametype' => 'edition', 'mod' => 'gamemode',
+                    'numplayers' => 'num_players', 'maxplayers' => 'max_players',
+                ],
+            ],
+        ];
+        foreach ($cases as $name => $case) {
+            $path = __DIR__ . '/../Protocols/Providers/' . $case[1] . '_response.txt';
+            $cases[$name][1] = explode(PHP_EOL . '||' . PHP_EOL, file_get_contents($path));
+        }
+
+        return $cases;
+    }
+
+    /**
+     * @dataProvider minecraftEncodings
+     */
+    public function testMinecraftQueryEncoding($type, $encoding)
+    {
+        $hostname = "GameQ \xC2\xA76Minecraft \xC3\xA9";
+        $map = "caf\xC3\xA9";
+        $plugins = "Fixture: plugin-\xC3\xA9";
+        $details = [
+            'hostname', iconv('UTF-8', $encoding, $hostname),
+            'game_id', 'MINECRAFT', 'map', iconv('UTF-8', $encoding, $map),
+            'plugins', iconv('UTF-8', $encoding, $plugins), 'numplayers', '1', 'maxplayers', '20',
+        ];
+        $response = "\x00\x10\x20\x30\x40splitnum\x00\x80\x00"
+            . implode("\0", $details) . "\x00\x00\x01player_\x00\x00FixturePlayer\x00\x00";
+        $server = new \GameQ\Server(['type' => $type, 'host' => '127.0.0.1:25565']);
+        $server->protocol()->packetResponse([$response]);
+        $raw = $server->protocol()->processResponse();
+        $result = (new \GameQ\Filters\Normalize())->apply($raw, $server);
+
+        $this->assertSame($hostname, $raw['hostname']);
+        $this->assertSame($hostname, $result['gq_hostname']);
+        $this->assertSame($map, $raw['map']);
+        $this->assertSame($map, $result['gq_mapname']);
+        $this->assertSame($plugins, $raw['plugins']);
+        $this->assertSame('1', $result['gq_numplayers']);
+        $this->assertSame('20', $result['gq_maxplayers']);
+        $this->assertSame('FixturePlayer', $result['players'][0]['gq_name']);
+    }
+
+    public function minecraftEncodings()
+    {
+        return [
+            'Java UTF-8 details' => ['minecraft', 'UTF-8'],
+            'legacy Java ISO-8859-1 details' => ['minecraft', 'ISO-8859-1'],
+            'Pocket Edition UTF-8 details' => ['minecraftpe', 'UTF-8'],
+            'legacy Pocket Edition ISO-8859-1 details' => ['minecraftpe', 'ISO-8859-1'],
+        ];
+    }
+
+    /**
      * Test for empty data pass to filter
      */
     public function testEmpty()

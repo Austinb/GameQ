@@ -19,7 +19,9 @@
 namespace GameQ\Protocols;
 
 /**
- * Minecraft Protocol Class
+ * Minecraft Java Edition (GameSpy Query) Protocol Class
+ *
+ * Preserves UTF-8 status text while accepting ISO-8859-1 responses from older servers.
  *
  * Thanks to https://github.com/xPaw/PHP-Minecraft-Query for helping me realize this is
  * Gamespy 3 Protocol.  Make sure you enable the items below for it to work.
@@ -53,6 +55,11 @@ class Minecraft extends Gamespy3
      * @var string
      */
     protected $name_long = "Minecraft";
+
+    /**
+     * @var bool
+     */
+    protected $preserveUtf8 = true;
 
     /**
      * The client join link

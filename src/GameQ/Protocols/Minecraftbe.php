@@ -21,6 +21,8 @@ namespace GameQ\Protocols;
 /**
  * Minecraft Bedrock Edition (BE) Protocol Class
  *
+ * Includes modern Pocket Edition/mobile servers. Legacy GameSpy Query servers use Minecraftpe.
+ *
  * @package GameQ\Protocols
  *
  * @author  Austin Bischoff <austin@codebeard.com>
