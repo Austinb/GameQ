@@ -191,48 +191,174 @@ class Gamespy3 extends Protocol
      */
     protected function cleanPackets(array $packets = [])
     {
-        // Get the number of packets
-        $packetCount = count($packets);
-
-        // Compare last var of current packet with first var of next packet
-        // On a partial match, remove last var from current packet,
-        // variable header from next packet
-        for ($i = 0, $x = $packetCount; $i < $x - 1; $i++) {
-            // First packet
-            $fst = substr($packets[$i], 0, -1);
-            // Second packet
-            $snd = $packets[$i + 1];
-            // Get last variable from first packet
-            $fstvar = substr($fst, strrpos($fst, "\x00") + 1);
-            // Get first variable from last packet
-            $snd = substr($snd, strpos($snd, "\x00") + 2);
-            $sndvar = substr($snd, 0, strpos($snd, "\x00"));
-            // Check if fstvar is a substring of sndvar
-            // If so, remove it from the first string
-            if (!empty($fstvar) && strpos($sndvar, $fstvar) !== false) {
-                $packets[$i] = preg_replace("#(\\x00[^\\x00]+\\x00)$#", "\x00", $packets[$i]);
-            }
+        $packets = $this->cleanSplitFields($packets);
+        $count = count($packets);
+        for ($i = 1; $i < $count; $i++) {
+            $this->cleanContinuation($packets, $i);
         }
 
-        // Now let's loop the return and remove any dupe prefixes
-        for ($x = 1; $x < $packetCount; $x++) {
-            $buffer = new Buffer($packets[$x], Buffer::NUMBER_TYPE_BIGENDIAN);
-
-            $prefix = $buffer->readString();
-
-            // Check to see if the return before has the same prefix present
-            if ($prefix != null && strstr($packets[($x - 1)], $prefix)) {
-                // Update the return by removing the prefix plus 2 chars
-                $packets[$x] = substr(str_replace($prefix, '', $packets[$x]), 2);
-            }
-
-            unset($buffer);
-        }
-
-        unset($x, $i, $snd, $sndvar, $fst, $fstvar);
-
-        // Return cleaned packets
         return $packets;
+    }
+
+    /**
+     * Remove identifiable partial detail keys and player/team headers.
+     *
+     * @param array $packets
+     * @return array
+     */
+    private function cleanSplitFields(array $packets)
+    {
+        $oddDetails = $this->hasOddDetailTokens($packets);
+        $detailCandidates = [];
+        $previous = '';
+        $count = count($packets);
+
+        for ($i = 0; $i < $count - 1; $i++) {
+            $previous .= $packets[$i];
+            $fragment = $this->splitFieldFragment($previous, $packets[$i], $packets[$i + 1]);
+            if ($fragment === false) {
+                continue;
+            }
+
+            $sections = preg_split($this->packetSplit, $previous, 2);
+            if (count($sections) === 1) {
+                $beforeFragment = substr($previous, 0, -strlen($fragment) - 1);
+                if (substr_count($beforeFragment, "\x00") % 2 === 0) {
+                    $detailCandidates[] = [$i, strlen($fragment) + 1];
+                }
+            } elseif ($this->isSplitGroupHeader($sections[1], $fragment, $packets[$i + 1])) {
+                $packets[$i] = substr($packets[$i], 0, -strlen($fragment) - 1);
+                $previous = substr($previous, 0, -strlen($fragment) - 1);
+            }
+        }
+
+        // An odd number of detail tokens identifies one extra fragment, but not which
+        // one when multiple boundaries could equally be ordinary key/value pairs.
+        if ($oddDetails && count($detailCandidates) === 1) {
+            $candidate = $detailCandidates[0];
+            $packets[$candidate[0]] = substr($packets[$candidate[0]], 0, -$candidate[1]);
+        }
+
+        return $packets;
+    }
+
+    /**
+     * @param array $packets
+     * @return bool
+     */
+    private function hasOddDetailTokens(array $packets)
+    {
+        $details = preg_split($this->packetSplit, implode('', $packets), 2);
+        $data = $details[0];
+        if (count($details) === 1 && substr($data, -1) === "\x00") {
+            $data = substr($data, 0, -1);
+        }
+
+        return $data !== '' && (substr_count($data, "\x00") + 1) % 2 !== 0;
+    }
+
+    /**
+     * @param string $previous
+     * @param string $packet
+     * @param string $nextPacket
+     * @return string|bool
+     */
+    private function splitFieldFragment($previous, $packet, $nextPacket)
+    {
+        if (substr($packet, -1) !== "\x00" || strpos($nextPacket, "\x00") === false) {
+            return false;
+        }
+        $withoutTerminator = substr($previous, 0, -1);
+        $lastNull = strrpos($withoutTerminator, "\x00");
+        $fragment = substr($withoutTerminator, $lastNull === false ? 0 : $lastNull + 1);
+        $next = strstr($nextPacket, "\x00", true);
+        $name = $fragment;
+        if (count(preg_split($this->packetSplit, $previous, 2)) > 1) {
+            $name = ltrim($fragment, "\x01\x02");
+        }
+        if ($name === '' || strlen($name) >= strlen($next)
+            || strpos($next, $name) !== 0 || strlen($packet) < strlen($fragment) + 1
+        ) {
+            return false;
+        }
+
+        return $fragment;
+    }
+
+    /**
+     * Remove repeated column headers and partial values from continuation packets.
+     *
+     * @param array $packets
+     * @param int $index
+     * @return void
+     */
+    private function cleanContinuation(array &$packets, $index)
+    {
+        $buffer = new Buffer($packets[$index], Buffer::NUMBER_TYPE_BIGENDIAN);
+        $prefix = $buffer->readString();
+        $previous = implode('', array_slice($packets, 0, $index));
+        $sections = preg_split($this->packetSplit, $previous, 2);
+        if (count($sections) < 2 || $prefix == null
+            || $this->lastGroupHeader($sections[1]) !== $prefix
+            || !strstr($packets[$index - 1], $prefix)
+        ) {
+            return;
+        }
+
+        $prior = substr($packets[$index - 1], 0, -1);
+        $lastNull = strrpos($prior, "\x00");
+        $fragment = substr($prior, $lastNull === false ? 0 : $lastNull + 1);
+        $continuation = substr($packets[$index], strlen($prefix) + 2);
+        $nextValue = strstr($continuation, "\x00", true);
+        if ($fragment !== '' && $nextValue !== false && strpos($nextValue, $fragment) !== false) {
+            $packets[$index - 1] = preg_replace("#(\\x00[^\\x00]+\\x00)$#", "\x00", $packets[$index - 1]);
+        }
+        $packets[$index] = $continuation;
+    }
+
+    /**
+     * @param string $section
+     * @return string
+     */
+    private function lastGroupHeader($section)
+    {
+        $header = '';
+        foreach (explode("\x00\x00", $section) as $group) {
+            if (strpos($group, "\x00") === false
+                && (substr($group, -1) === '_' || substr($group, -2) === '_t')
+            ) {
+                $header = ltrim($group, "\x01\x02");
+            }
+        }
+
+        return $header;
+    }
+
+    /**
+     * Determine whether a truncated token occupies a player/team column header.
+     *
+     * @param string $section
+     * @param string $fragment
+     * @param string $nextPacket
+     * @return bool
+     */
+    private function isSplitGroupHeader($section, $fragment, $nextPacket)
+    {
+        $next = strstr($nextPacket, "\x00", true);
+        if (substr($next, -1) !== '_' && substr($next, -2) !== '_t') {
+            return false;
+        }
+        $before = substr($section, 0, -strlen($fragment) - 1);
+        if ($before === '') {
+            return true;
+        }
+        if (substr($before, -2) !== "\x00\x00") {
+            return false;
+        }
+        $groups = explode("\x00\x00", substr($before, 0, -2));
+        $last = end($groups);
+
+        return substr($last, -1) !== '_' && substr($last, -2) !== '_t';
     }
 
     /**
