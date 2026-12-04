@@ -381,11 +381,13 @@ class GameQ
                 // Let's make a clone of the query class
                 $socket = clone $this->query;
 
+                list($query_ip, $query_port) = $server->protocol()->getQueryTarget($server);
+
                 // Set the information for this query socket
                 $socket->set(
                     $server->protocol()->transport(),
-                    $server->ip,
-                    $server->port_query,
+                    $query_ip,
+                    $query_port,
                     $this->timeout
                 );
 
@@ -473,11 +475,13 @@ class GameQ
                 // Let's make a clone of the query class
                 $socket = clone $this->query;
 
+                list($query_ip, $query_port) = $server->protocol()->getQueryTarget($server);
+
                 // Set the information for this query socket
                 $socket->set(
                     $server->protocol()->transport(),
-                    $server->ip,
-                    $server->port_query,
+                    $query_ip,
+                    $query_port,
                     $this->timeout
                 );
             }
