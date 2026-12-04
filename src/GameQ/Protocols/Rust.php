@@ -198,9 +198,9 @@ class Rust extends Source
                 continue;
             }
 
-            preg_match_all('/\^([a-z])/', $token, $m);
+            preg_match_all('/\^([a-z])/', $token, $matches);
 
-            foreach ($m[1] as $char) {
+            foreach ($matches[1] as $char) {
                 if (isset($this->compressed_tags[$char])) {
                     $expanded[] = $this->compressed_tags[$char];
                 }
