@@ -863,7 +863,8 @@
 	</table>
 		<div class="classLikeDescription">
 	<div class="description"><p>Tshock Protocol Class Result from this call should be a header + JSON response
-Player and rule lists may be omitted by summary-only REST endpoints. References:</p>
+Player and rule lists may be omitted by summary-only REST endpoints.
+HTTP/1.1 persistence avoids servers closing before the full response is sent. References:</p>
 <ul>
 <li>
 <a href="https://tshock.atlassian.net/wiki/display/TSHOCKPLUGINS/REST+API+Endpoints#RESTAPIEndpoints-/status">https://tshock.atlassian.net/wiki/display/TSHOCKPLUGINS/REST+API+Endpoints#RESTAPIEndpoints-/status</a>
@@ -906,7 +907,7 @@ Player and rule lists may be omitted by summary-only REST endpoints. References:
 			</div>
 
 		<div class="classLikeSection">
-			<b>Located at</b> <a href="source-GameQ.Protocols.Tshock.html#37" title="Go to source code">GameQ/Protocols/Tshock.php</a><br>
+			<b>Located at</b> <a href="source-GameQ.Protocols.Tshock.html#40" title="Go to source code">GameQ/Protocols/Tshock.php</a><br>
 		</div>
 
 
@@ -916,6 +917,80 @@ Player and rule lists may be omitted by summary-only REST endpoints. References:
 				<th class="table-heading sortable" colspan="3" title="Switch between natural and alphabetical order">Methods</th>
 			</tr>
 
+	<tr class="expandable collapsed" data-order="beforeSend" id="_beforeSend">
+			<td class="table-cell table-shrink">
+				<code class="nowrap">
+					
+	public
+					
+					
+				</code>
+			</td>
+
+			<td class="table-cell">
+				<code><a href="source-GameQ.Protocols.Tshock.html#86-98" title="Go to source code">beforeSend</a>(<span><a href="GameQ.Server.html"><span title="GameQ\Server">Server</span></a> <var>$server</var></span>): void</code>
+
+
+	<div class="expandable-collapsedView">
+		<p>Generic method to allow protocol classes to do work right before the query is sent</p>
+
+	</div>
+
+	<div class="expandable-expandedView">
+	<div class="description"><p>Generic method to allow protocol classes to do work right before the query is sent</p>
+</div>
+
+
+
+
+		<h4>Overrides</h4>
+		<ul>
+				<li>
+<a href="GameQ.Protocol.html#_beforeSend">						<code>GameQ\Protocol::beforeSend()</code></a>				</li>
+		</ul>
+	</div>
+			</td>
+		<td class="table-anchor">
+			<a href="#_beforeSend">#</a>
+		</td>
+	</tr>
+	<tr class="expandable collapsed" data-order="hasPendingResponse" id="_hasPendingResponse">
+			<td class="table-cell table-shrink">
+				<code class="nowrap">
+					
+	public
+					
+					
+				</code>
+			</td>
+
+			<td class="table-cell">
+				<code><a href="source-GameQ.Protocols.Tshock.html#100-127" title="Go to source code">hasPendingResponse</a>(<span>array <var>$responses</var></span>): bool</code>
+
+
+	<div class="expandable-collapsedView">
+		<p>Whether received partial data needs more time within the query timeout.</p>
+
+	</div>
+
+	<div class="expandable-expandedView">
+	<div class="description"><p>Whether received partial data needs more time within the query timeout.</p>
+</div>
+
+
+
+
+		<h4>Overrides</h4>
+		<ul>
+				<li>
+<a href="GameQ.Protocol.html#_hasPendingResponse">						<code>GameQ\Protocol::hasPendingResponse()</code></a>				</li>
+		</ul>
+	</div>
+			</td>
+		<td class="table-anchor">
+			<a href="#_hasPendingResponse">#</a>
+		</td>
+	</tr>
 	<tr class="expandable collapsed" data-order="processResponse" id="_processResponse">
 			<td class="table-cell table-shrink">
 				<code class="nowrap">
@@ -927,7 +1002,7 @@ Player and rule lists may be omitted by summary-only REST endpoints. References:
 			</td>
 
 			<td class="table-cell">
-				<code><a href="source-GameQ.Protocols.Tshock.html#92-147" title="Go to source code">processResponse</a>(): array</code>
+				<code><a href="source-GameQ.Protocols.Tshock.html#129-188" title="Go to source code">processResponse</a>(): array</code>
 
 
 	<div class="expandable-collapsedView">
@@ -960,6 +1035,39 @@ Player and rule lists may be omitted by summary-only REST endpoints. References:
 			<a href="#_processResponse">#</a>
 		</td>
 	</tr>
+	<tr class="expandable collapsed" data-order="decodeChunks" id="_decodeChunks">
+			<td class="table-cell table-shrink">
+				<code class="nowrap">
+					
+	protected
+					
+					
+				</code>
+			</td>
+
+			<td class="table-cell">
+				<code><a href="source-GameQ.Protocols.Tshock.html#190-229" title="Go to source code">decodeChunks</a>(<span>string <var>$response</var></span>): string</code>
+
+
+
+	<div class="expandable-expandedView">
+
+
+
+							<h4>Throws</h4>
+							<table>
+									<tr>
+										<td><code><a href="GameQ.Exception.Protocol.html"><span>GameQ\Exception\Protocol</span></a></code>&nbsp;</td>
+										<td></td>
+									</tr>
+							</table>
+
+	</div>
+			</td>
+		<td class="table-anchor">
+			<a href="#_decodeChunks">#</a>
+		</td>
+	</tr>
 	<tr class="expandable collapsed" data-order="processRules" id="_processRules">
 			<td class="table-cell table-shrink">
 				<code class="nowrap">
@@ -971,7 +1079,7 @@ Player and rule lists may be omitted by summary-only REST endpoints. References:
 			</td>
 
 			<td class="table-cell">
-				<code><a href="source-GameQ.Protocols.Tshock.html#149-165" title="Go to source code">processRules</a>(<span><a href="stdClass.html"><span title="stdClass">stdClass</span></a> <var>$json</var></span>): array</code>
+				<code><a href="source-GameQ.Protocols.Tshock.html#231-247" title="Go to source code">processRules</a>(<span><a href="stdClass.html"><span title="stdClass">stdClass</span></a> <var>$json</var></span>): array</code>
 
 
 
@@ -994,7 +1102,7 @@ Player and rule lists may be omitted by summary-only REST endpoints. References:
 			</tr>
 			<tr>
 				<td class="table-cell">
-<code><a href="GameQ.Protocol.html#___construct">__construct()</a>, <a href="GameQ.Protocol.html#___toString">__toString()</a>, <a href="GameQ.Protocol.html#_portDiff">portDiff()</a>, <a href="GameQ.Protocol.html#_findQueryPort">findQueryPort()</a>, <a href="GameQ.Protocol.html#_joinLink">joinLink()</a>, <a href="GameQ.Protocol.html#_name">name()</a>, <a href="GameQ.Protocol.html#_nameLong">nameLong()</a>, <a href="GameQ.Protocol.html#_state">state()</a>, <a href="GameQ.Protocol.html#_getProtocol">getProtocol()</a>, <a href="GameQ.Protocol.html#_transport">transport()</a>, <a href="GameQ.Protocol.html#_options">options()</a>, <a href="GameQ.Protocol.html#_getPacket">getPacket()</a>, <a href="GameQ.Protocol.html#_packetResponse">packetResponse()</a>, <a href="GameQ.Protocol.html#_hasChallenge">hasChallenge()</a>, <a href="GameQ.Protocol.html#_challengeParseAndApply">challengeParseAndApply()</a>, <a href="GameQ.Protocol.html#_challengeApply">challengeApply()</a>, <a href="GameQ.Protocol.html#_getNormalize">getNormalize()</a>, <a href="GameQ.Protocol.html#_beforeSend">beforeSend()</a>, <a href="GameQ.Protocol.html#_getFollowUpPackets">getFollowUpPackets()</a>, <a href="GameQ.Protocol.html#_filterConsumedResponses">filterConsumedResponses()</a>, </code>				</td>
+<code><a href="GameQ.Protocol.html#___construct">__construct()</a>, <a href="GameQ.Protocol.html#___toString">__toString()</a>, <a href="GameQ.Protocol.html#_portDiff">portDiff()</a>, <a href="GameQ.Protocol.html#_findQueryPort">findQueryPort()</a>, <a href="GameQ.Protocol.html#_joinLink">joinLink()</a>, <a href="GameQ.Protocol.html#_name">name()</a>, <a href="GameQ.Protocol.html#_nameLong">nameLong()</a>, <a href="GameQ.Protocol.html#_state">state()</a>, <a href="GameQ.Protocol.html#_getProtocol">getProtocol()</a>, <a href="GameQ.Protocol.html#_transport">transport()</a>, <a href="GameQ.Protocol.html#_options">options()</a>, <a href="GameQ.Protocol.html#_getPacket">getPacket()</a>, <a href="GameQ.Protocol.html#_packetResponse">packetResponse()</a>, <a href="GameQ.Protocol.html#_hasChallenge">hasChallenge()</a>, <a href="GameQ.Protocol.html#_challengeParseAndApply">challengeParseAndApply()</a>, <a href="GameQ.Protocol.html#_challengeApply">challengeApply()</a>, <a href="GameQ.Protocol.html#_getNormalize">getNormalize()</a>, <a href="GameQ.Protocol.html#_getFollowUpPackets">getFollowUpPackets()</a>, <a href="GameQ.Protocol.html#_filterConsumedResponses">filterConsumedResponses()</a>, </code>				</td>
 			</tr>
 		</table>
 
@@ -1030,32 +1138,6 @@ Player and rule lists may be omitted by summary-only REST endpoints. References:
 				<th class="table-heading sortable" colspan="4" title="Switch between natural and alphabetical order">Properties</th>
 			</tr>
 
-	<tr class="expandable collapsed" data-order="packets" id="$packets">
-			<td class="table-cell table-shrink">
-				<code class="nowrap">
-	protected
-					
-					
-				</code>
-			</td>
-
-			<td class="table-cell table-shrink">
-				<code class="nowrap">array</code>
-			</td>
-
-			<td class="table-cell">
-<code><var><a href="source-GameQ.Protocols.Tshock.html#39-46" title="Go to source code">$packets</a></var> = [
-	<b><span class="active" title="GameQ\Protocols\Tshock">self</span></b>::PACKET_STATUS =&gt; <span class="php-str">"GET /v2/server/status?players=true&amp;rules=true HTTP/1.0\r\nAccept: */*\r\n\r\n"</span>,
-]</code>
-				
-
-	<div class="expandable-expandedView">
-	</div>
-			</td>
-		<td class="table-anchor">
-			<a href="#$packets">#</a>
-		</td>
-	</tr>
 	<tr class="expandable collapsed" data-order="protocol" id="$protocol">
 			<td class="table-cell table-shrink">
 				<code class="nowrap">
@@ -1070,7 +1152,7 @@ Player and rule lists may be omitted by summary-only REST endpoints. References:
 			</td>
 
 			<td class="table-cell">
-<code><var><a href="source-GameQ.Protocols.Tshock.html#48-53" title="Go to source code">$protocol</a></var> = <span class="php-str">'tshock'</span></code>
+<code><var><a href="source-GameQ.Protocols.Tshock.html#42-47" title="Go to source code">$protocol</a></var> = <span class="php-str">'tshock'</span></code>
 				
 
 	<div class="expandable-expandedView">
@@ -1094,7 +1176,7 @@ Player and rule lists may be omitted by summary-only REST endpoints. References:
 			</td>
 
 			<td class="table-cell">
-<code><var><a href="source-GameQ.Protocols.Tshock.html#55-60" title="Go to source code">$name</a></var> = <span class="php-str">'tshock'</span></code>
+<code><var><a href="source-GameQ.Protocols.Tshock.html#49-54" title="Go to source code">$name</a></var> = <span class="php-str">'tshock'</span></code>
 				
 
 	<div class="expandable-expandedView">
@@ -1118,7 +1200,7 @@ Player and rule lists may be omitted by summary-only REST endpoints. References:
 			</td>
 
 			<td class="table-cell">
-<code><var><a href="source-GameQ.Protocols.Tshock.html#62-67" title="Go to source code">$name_long</a></var> = <span class="php-str">"Tshock"</span></code>
+<code><var><a href="source-GameQ.Protocols.Tshock.html#56-61" title="Go to source code">$name_long</a></var> = <span class="php-str">"Tshock"</span></code>
 				
 
 	<div class="expandable-expandedView">
@@ -1142,7 +1224,7 @@ Player and rule lists may be omitted by summary-only REST endpoints. References:
 			</td>
 
 			<td class="table-cell">
-<code><var><a href="source-GameQ.Protocols.Tshock.html#69-90" title="Go to source code">$normalize</a></var> = [
+<code><var><a href="source-GameQ.Protocols.Tshock.html#63-84" title="Go to source code">$normalize</a></var> = [
 	<span class="php-str">'general'</span> =&gt; [
 		<span class="php-str">'dedicated'</span> =&gt; <span class="php-str">'dedicated'</span>,
 		<span class="php-str">'hostname'</span> =&gt; <span class="php-str">'hostname'</span>,
@@ -1179,7 +1261,7 @@ Player and rule lists may be omitted by summary-only REST endpoints. References:
 			</tr>
 			<tr>
 				<td class="table-cell">
-<code><var><a href="GameQ.Protocol.html#$port_diff">$port_diff</a></var>, <var><a href="GameQ.Protocol.html#$responses">$responses</a></var>, <var><a href="GameQ.Protocol.html#$process_methods">$process_methods</a></var>, <var><a href="GameQ.Protocol.html#$packets_response">$packets_response</a></var>, <var><a href="GameQ.Protocol.html#$result">$result</a></var>, <var><a href="GameQ.Protocol.html#$options">$options</a></var>, <var><a href="GameQ.Protocol.html#$state">$state</a></var>, <var><a href="GameQ.Protocol.html#$join_link">$join_link</a></var></code>				</td>
+<code><var><a href="GameQ.Protocol.html#$port_diff">$port_diff</a></var>, <var><a href="GameQ.Protocol.html#$packets">$packets</a></var>, <var><a href="GameQ.Protocol.html#$responses">$responses</a></var>, <var><a href="GameQ.Protocol.html#$process_methods">$process_methods</a></var>, <var><a href="GameQ.Protocol.html#$packets_response">$packets_response</a></var>, <var><a href="GameQ.Protocol.html#$result">$result</a></var>, <var><a href="GameQ.Protocol.html#$options">$options</a></var>, <var><a href="GameQ.Protocol.html#$state">$state</a></var>, <var><a href="GameQ.Protocol.html#$join_link">$join_link</a></var></code>				</td>
 			</tr>
 		</table>
 
