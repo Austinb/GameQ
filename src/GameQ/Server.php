@@ -63,6 +63,13 @@ class Server
     public $ip = null;
 
     /**
+     * Configured hostname or IP address, without the port.
+     *
+     * @var string
+     */
+    protected $host = null;
+
+    /**
      * The server's client port (connect port)
      *
      * @var int
@@ -111,6 +118,7 @@ class Server
 
         // IP address and port check
         $this->checkAndSetIpPort($server_info[self::SERVER_HOST]);
+        $this->host = substr($server_info[self::SERVER_HOST], 0, strrpos($server_info[self::SERVER_HOST], ':'));
 
         // Check for server id
         if (array_key_exists(self::SERVER_ID, $server_info) && !empty($server_info[self::SERVER_ID])) {
@@ -274,6 +282,16 @@ class Server
     public function ip()
     {
         return $this->ip;
+    }
+
+    /**
+     * Get the configured hostname or IP address.
+     *
+     * @return string
+     */
+    public function host()
+    {
+        return $this->host;
     }
 
     /**

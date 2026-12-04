@@ -43,6 +43,7 @@ while (($line = fgets($client)) !== false && $line !== "\r\n") {
     $request .= $line;
 }
 if (strpos($request, "POST /api/v1 HTTP/1.1\r\n") !== 0
+    || strpos($request, "\r\nHost: fixture.example:" . substr(strrchr($address, ':'), 1) . "\r\n") === false
     || strpos($request, "\r\nAuthorization: Bearer test-token\r\n") === false
     || !preg_match('/\r\nContent-Length: (\d+)\r\n/i', $request . "\r\n", $length)
     || stream_get_contents($client, (int)$length[1]) !== '{"function":"QueryServerState"}'

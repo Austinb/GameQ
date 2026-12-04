@@ -149,6 +149,41 @@ class Satisfactory extends Base
         $this->assertSame(8, $result['gq_maxplayers']);
     }
 
+    /**
+     * @dataProvider httpsHosts
+     */
+    public function testHttpsHostHeader($host, $address, $authority)
+    {
+        \GameQ\Tests\MockDNS::mockHosts(['fixture.example' => '127.0.0.1']);
+        $server = new Server([
+            'id' => 'custom-id',
+            'type' => 'satisfactory',
+            'host' => $host,
+            'options' => [
+                'api_token' => 'token',
+                'query_port' => 8123,
+                'https_peer_name' => 'certificate.example',
+            ],
+        ]);
+        $protocol = $server->protocol();
+        $protocol->beforeSend($server);
+        $result = ['gq_online' => true];
+        $request = $protocol->additionalHttpRequest($result);
+        $this->assertSame($address, $request['host']);
+        $this->assertSame(8123, $request['port']);
+        $this->assertSame('certificate.example', $request['ssl']['peer_name']);
+        $this->assertNotFalse(strpos($request['request'], "\r\nHost: " . $authority . ":8123\r\n"));
+    }
+
+    public function httpsHosts()
+    {
+        return [
+            ['fixture.example:7777', '127.0.0.1', 'fixture.example'],
+            ['127.0.0.1:7777', '127.0.0.1', '127.0.0.1'],
+            ['[::1]:7777', '[::1]', '[::1]'],
+        ];
+    }
+
     public function testHttpsFailureKeepsUdpStatus()
     {
         $server = new Server([
@@ -202,6 +237,7 @@ class Satisfactory extends Base
         $processes = [];
         $query = new \GameQ\GameQ();
         $query->setOption('timeout', 1);
+        \GameQ\Tests\MockDNS::mockHosts(['fixture.example' => '127.0.0.1']);
         try {
             foreach (['success', 'stall', 'stall', 'untrusted', 'wrong-peer', 'large'] as $index => $mode) {
                 $process = proc_open(
@@ -229,7 +265,7 @@ class Satisfactory extends Base
                 $query->addServer([
                     'id' => 'fixture-' . $index,
                     'type' => 'satisfactory',
-                    'host' => $address,
+                    'host' => str_replace('127.0.0.1', 'fixture.example', $address),
                     'options' => $options,
                 ]);
             }

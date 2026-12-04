@@ -32,6 +32,7 @@ use GameQ\Server;
  * certificate, set https_ca_file to its trusted PEM file and https_peer_name to
  * its certificate name. Because GameQ resolves hostnames to IP addresses, set
  * https_peer_name for a trusted hostname certificate as well.
+ * The HTTP Host header uses the configured hostname or IP address.
  * HTTPS failures are returned in api_error; UDP status remains available.
  * HTTPS requests run concurrently with a shared GameQ timeout after UDP queries.
  *
@@ -140,7 +141,7 @@ class Satisfactory extends Protocol implements AdditionalHttp
             'host' => $host,
             'port' => $this->server->port_query,
             'ssl' => $ssl,
-            'request' => "POST /api/v1 HTTP/1.1\r\nHost: " . $host . ':' . $this->server->port_query
+            'request' => "POST /api/v1 HTTP/1.1\r\nHost: " . $this->server->host() . ':' . $this->server->port_query
                 . "\r\nContent-Type: application/json\r\nAuthorization: Bearer " . $token
                 . "\r\nContent-Length: " . strlen($body) . "\r\nConnection: close\r\n\r\n" . $body,
         ];
