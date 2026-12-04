@@ -18,7 +18,7 @@ class Http extends TestBase
     public function testStalledConnectionsShareTimeout()
     {
         $listener = stream_socket_server('tcp://127.0.0.1:0', $errno, $error);
-        $this->assertNotFalse($listener, $error);
+        $this->assertNotFalse($listener, $error . ' (' . $errno . ')');
         $address = stream_socket_get_name($listener, false);
         $port = (int)substr(strrchr($address, ':'), 1);
         $request = [
@@ -58,6 +58,10 @@ class Http extends TestBase
             ["HTTP/1.1 200 OK\r\nContent-Length: 4\r\n\r\nabc", true, ['error' => 'Truncated HTTPS response.']],
             ["HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n3\r\nabc\r\n0\r\n\r\n",
                 false, ['status' => 200, 'body' => 'abc']],
+            ["HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n3\r\nab",
+                false, null],
+            ["HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n3\r\nabcXX",
+                true, ['error' => 'Invalid chunked HTTPS response.']],
             ["HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n3\r\nabc\r\n0\r\n",
                 true, ['error' => 'Invalid chunked HTTPS response.']],
         ];

@@ -240,14 +240,10 @@ class Satisfactory extends Base
             $this->assertTrue($results['fixture-0']['gq_online']);
             $this->assertSame(3, $results['fixture-0']['gq_numplayers']);
             $this->assertSame(8, $results['fixture-0']['gq_maxplayers']);
-            foreach ([1, 2] as $index) {
+            foreach ([1 => 'timed out', 2 => 'timed out', 3 => 'TLS connection failed',
+                4 => 'TLS connection failed'] as $index => $error) {
                 $this->assertTrue($results['fixture-' . $index]['gq_online']);
-                $this->assertNotFalse(strpos($results['fixture-' . $index]['api_error'], 'timed out'));
-                $this->assertNull($results['fixture-' . $index]['gq_numplayers']);
-            }
-            foreach ([3, 4] as $index) {
-                $this->assertTrue($results['fixture-' . $index]['gq_online']);
-                $this->assertNotFalse(strpos($results['fixture-' . $index]['api_error'], 'TLS connection failed'));
+                $this->assertNotFalse(strpos($results['fixture-' . $index]['api_error'], $error));
                 $this->assertNull($results['fixture-' . $index]['gq_numplayers']);
             }
             $this->assertSame(3, $results['fixture-5']['gq_numplayers']);

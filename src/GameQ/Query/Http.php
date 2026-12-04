@@ -235,11 +235,21 @@ class Http
             if ($length === 0) {
                 return substr($data, 0, 2) === "\r\n" || strpos($data, "\r\n\r\n") !== false ? $body : null;
             }
-            if (strlen($data) < $length + 2 || substr($data, $length, 2) !== "\r\n") {
+            if (!$this->hasCompleteChunk($data, $length)) {
                 return null;
             }
             $body .= substr($data, 0, $length);
             $data = substr($data, $length + 2);
         }
+    }
+
+    /**
+     * @param string $data
+     * @param int $length
+     * @return bool
+     */
+    private function hasCompleteChunk($data, $length)
+    {
+        return strlen($data) >= $length + 2 && substr($data, $length, 2) === "\r\n";
     }
 }
