@@ -862,7 +862,7 @@
 
 	</table>
 		<div class="classLikeDescription">
-	<div class="description"><p>Minecraft Protocol Class Thanks to <a href="https://github.com/xPaw/PHP-Minecraft-Query">https://github.com/xPaw/PHP-Minecraft-Query</a> for helping me realize this is
+	<div class="description"><p>Minecraft Java Edition (GameSpy Query) Protocol Class Preserves UTF-8 status text while accepting ISO-8859-1 responses from older servers. Thanks to <a href="https://github.com/xPaw/PHP-Minecraft-Query">https://github.com/xPaw/PHP-Minecraft-Query</a> for helping me realize this is
 Gamespy 3 Protocol.  Make sure you enable the items below for it to work. Information from original author:
 Instructions Before using this class, you need to make sure that your server is running GS4 status listener. Look for those settings in server.properties: enable-query=true
 query.port=25565</p>
@@ -901,7 +901,7 @@ query.port=25565</p>
 			</div>
 
 		<div class="classLikeSection">
-			<b>Located at</b> <a href="source-GameQ.Protocols.Minecraft.html#41" title="Go to source code">GameQ/Protocols/Minecraft.php</a><br>
+			<b>Located at</b> <a href="source-GameQ.Protocols.Minecraft.html#43" title="Go to source code">GameQ/Protocols/Minecraft.php</a><br>
 		</div>
 
 
@@ -972,7 +972,7 @@ query.port=25565</p>
 			</td>
 
 			<td class="table-cell">
-<code><var><a href="source-GameQ.Protocols.Minecraft.html#43-48" title="Go to source code">$name</a></var> = <span class="php-str">'minecraft'</span></code>
+<code><var><a href="source-GameQ.Protocols.Minecraft.html#45-50" title="Go to source code">$name</a></var> = <span class="php-str">'minecraft'</span></code>
 				
 
 	<div class="expandable-expandedView">
@@ -996,7 +996,7 @@ query.port=25565</p>
 			</td>
 
 			<td class="table-cell">
-<code><var><a href="source-GameQ.Protocols.Minecraft.html#50-55" title="Go to source code">$name_long</a></var> = <span class="php-str">"Minecraft"</span></code>
+<code><var><a href="source-GameQ.Protocols.Minecraft.html#52-57" title="Go to source code">$name_long</a></var> = <span class="php-str">"Minecraft"</span></code>
 				
 
 	<div class="expandable-expandedView">
@@ -1004,6 +1004,30 @@ query.port=25565</p>
 			</td>
 		<td class="table-anchor">
 			<a href="#$name_long">#</a>
+		</td>
+	</tr>
+	<tr class="expandable collapsed" data-order="preserveUtf8" id="$preserveUtf8">
+			<td class="table-cell table-shrink">
+				<code class="nowrap">
+	protected
+					
+					
+				</code>
+			</td>
+
+			<td class="table-cell table-shrink">
+				<code class="nowrap">bool</code>
+			</td>
+
+			<td class="table-cell">
+<code><var><a href="source-GameQ.Protocols.Minecraft.html#59-62" title="Go to source code">$preserveUtf8</a></var> = <span class="php-kw">true</span></code>
+				
+
+	<div class="expandable-expandedView">
+	</div>
+			</td>
+		<td class="table-anchor">
+			<a href="#$preserveUtf8">#</a>
 		</td>
 	</tr>
 	<tr class="expandable collapsed" data-order="join_link" id="$join_link">
@@ -1020,7 +1044,7 @@ query.port=25565</p>
 			</td>
 
 			<td class="table-cell">
-<code><var><a href="source-GameQ.Protocols.Minecraft.html#57-62" title="Go to source code">$join_link</a></var> = <span class="php-str">"minecraft://%s:%d/"</span></code>
+<code><var><a href="source-GameQ.Protocols.Minecraft.html#64-69" title="Go to source code">$join_link</a></var> = <span class="php-str">"minecraft://%s:%d/"</span></code>
 				
 
 	<div class="expandable-expandedView">
@@ -1044,7 +1068,7 @@ query.port=25565</p>
 			</td>
 
 			<td class="table-cell">
-<code><var><a href="source-GameQ.Protocols.Minecraft.html#64-85" title="Go to source code">$normalize</a></var> = [
+<code><var><a href="source-GameQ.Protocols.Minecraft.html#71-92" title="Go to source code">$normalize</a></var> = [
 	<span class="php-str">'general'</span> =&gt; [
 		<span class="php-str">'dedicated'</span> =&gt; <span class="php-str">'dedicated'</span>,
 		<span class="php-str">'gametype'</span> =&gt; <span class="php-str">'game_id'</span>,
@@ -1072,7 +1096,7 @@ query.port=25565</p>
 			</tr>
 			<tr>
 				<td class="table-cell">
-<code><var><a href="GameQ.Protocols.Gamespy3.html#$packets">$packets</a></var>, <var><a href="GameQ.Protocols.Gamespy3.html#$protocol">$protocol</a></var>, <var><a href="GameQ.Protocols.Gamespy3.html#$packetSplit">$packetSplit</a></var></code>				</td>
+<code><var><a href="GameQ.Protocols.Gamespy3.html#$packets">$packets</a></var>, <var><a href="GameQ.Protocols.Gamespy3.html#$protocol">$protocol</a></var>, <var><a href="GameQ.Protocols.Gamespy3.html#$packetSplit">$packetSplit</a></var>, </code>				</td>
 			</tr>
 		</table>
 
