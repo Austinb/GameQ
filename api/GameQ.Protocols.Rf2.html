@@ -5,7 +5,7 @@
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width">
 
-	<title>Class GameQ\Protocols\Rf2 |  API</title>
+	<title>Deprecated Class GameQ\Protocols\Rf2 |  API</title>
 	<link rel="stylesheet" href="assets/main.css">
 	<script src="assets/main.js" defer></script>
 </head>
@@ -608,7 +608,7 @@
 						</a>
 					</li>
 					<li class="active">
-						<a href="GameQ.Protocols.Rf2.html">
+						<a class="deprecated" href="GameQ.Protocols.Rf2.html">
 							Rf2
 						</a>
 					</li>
@@ -845,7 +845,7 @@
 		</div>
 
 		<div class="layout-content">
-		<h1>
+		<h1 class="deprecated">
 			Class <a href="namespace-GameQ.html">GameQ</a>\<a href="namespace-GameQ.Protocols.html">Protocols</a>\<a href="GameQ.Protocols.Rf2.html">Rf2</a>
 		</h1>
 
@@ -857,12 +857,12 @@
 		<tr>
 			<th><code>extends</code></th>
 			<td>
-<code><a href="GameQ.Protocols.Source.html"><span title="GameQ\Protocols\Source">Source</span></a></code>			</td>
+<code><a href="GameQ.Protocols.Rfactor2.html"><span title="GameQ\Protocols\Rfactor2">Rfactor2</span></a></code>			</td>
 		</tr>
 
 	</table>
 		<div class="classLikeDescription">
-	<div class="description"><p>Class rFactor2</p>
+	<div class="description"><p>Backwards-compatible alias for rFactor 2.</p>
 </div>
 		</div>
 
@@ -879,9 +879,16 @@
 
 	<ul class="classTree">
 	<li>
-<b><span class="active">GameQ\Protocols\Rf2</span></b>
+<a href="GameQ.Protocols.Rfactor2.html"><span>GameQ\Protocols\Rfactor2</span></a>
 
 
+	<ul class="classTree">
+	<li>
+<b><span class="deprecated active">GameQ\Protocols\Rf2</span></b>
+
+
+	</li>
+	</ul>
 	</li>
 	</ul>
 	</li>
@@ -891,8 +898,9 @@
 			</div>
 
 		<div class="classLikeSection">
-			<b>Located at</b> <a href="source-GameQ.Protocols.Rf2.html#27" title="Go to source code">GameQ/Protocols/Rf2.php</a><br>
+			<b>Located at</b> <a href="source-GameQ.Protocols.Rf2.html#28" title="Go to source code">GameQ/Protocols/Rf2.php</a><br>
 		</div>
+
 
 
 
@@ -915,6 +923,10 @@
 <code><a href="GameQ.Protocol.html#___construct">__construct()</a>, <a href="GameQ.Protocol.html#___toString">__toString()</a>, <a href="GameQ.Protocol.html#_portDiff">portDiff()</a>, <a href="GameQ.Protocol.html#_findQueryPort">findQueryPort()</a>, <a href="GameQ.Protocol.html#_joinLink">joinLink()</a>, <a href="GameQ.Protocol.html#_name">name()</a>, <a href="GameQ.Protocol.html#_nameLong">nameLong()</a>, <a href="GameQ.Protocol.html#_state">state()</a>, <a href="GameQ.Protocol.html#_getProtocol">getProtocol()</a>, <a href="GameQ.Protocol.html#_transport">transport()</a>, <a href="GameQ.Protocol.html#_options">options()</a>, <a href="GameQ.Protocol.html#_packetResponse">packetResponse()</a>, <a href="GameQ.Protocol.html#_hasChallenge">hasChallenge()</a>, <a href="GameQ.Protocol.html#_challengeApply">challengeApply()</a>, <a href="GameQ.Protocol.html#_getNormalize">getNormalize()</a>, <a href="GameQ.Protocol.html#_beforeSend">beforeSend()</a>, <a href="GameQ.Protocol.html#_hasPendingResponse">hasPendingResponse()</a>, </code>				</td>
 			</tr>
 		</table>
+
+
+
+
 
 
 
@@ -952,6 +964,8 @@
 
 
 
+
+
 		<table class="table" id="properties">
 			<tr>
 				<th class="table-heading sortable" colspan="4" title="Switch between natural and alphabetical order">Properties</th>
@@ -971,7 +985,7 @@
 			</td>
 
 			<td class="table-cell">
-<code><var><a href="source-GameQ.Protocols.Rf2.html#29-34" title="Go to source code">$name</a></var> = <span class="php-str">'rf2'</span></code>
+<code><var><a href="source-GameQ.Protocols.Rf2.html#30-35" title="Go to source code">$name</a></var> = <span class="php-str">'rf2'</span></code>
 				
 
 	<div class="expandable-expandedView">
@@ -995,7 +1009,7 @@
 			</td>
 
 			<td class="table-cell">
-<code><var><a href="source-GameQ.Protocols.Rf2.html#36-41" title="Go to source code">$name_long</a></var> = <span class="php-str">"rFactor 2"</span></code>
+<code><var><a href="source-GameQ.Protocols.Rf2.html#37-42" title="Go to source code">$name_long</a></var> = <span class="php-str">"rFactor 2"</span></code>
 				
 
 	<div class="expandable-expandedView">
@@ -1005,31 +1019,17 @@
 			<a href="#$name_long">#</a>
 		</td>
 	</tr>
-	<tr class="expandable collapsed" data-order="port_diff" id="$port_diff">
-			<td class="table-cell table-shrink">
-				<code class="nowrap">
-	protected
-					
-					
-				</code>
-			</td>
-
-			<td class="table-cell table-shrink">
-				<code class="nowrap">int</code>
-			</td>
-
-			<td class="table-cell">
-<code><var><a href="source-GameQ.Protocols.Rf2.html#43-49" title="Go to source code">$port_diff</a></var> = <span class="php-num">2</span></code>
-				
-
-	<div class="expandable-expandedView">
-	</div>
-			</td>
-		<td class="table-anchor">
-			<a href="#$port_diff">#</a>
-		</td>
-	</tr>
 		</table>
+		<table class="table">
+			<tr>
+				<th class="table-heading">Properties inherited from <a href="GameQ.Protocols.Rfactor2.html"><span>GameQ\Protocols\Rfactor2</span></a></th>
+			</tr>
+			<tr>
+				<td class="table-cell">
+<code><var><a href="GameQ.Protocols.Rfactor2.html#$port_diff">$port_diff</a></var></code>				</td>
+			</tr>
+		</table>
+
 		<table class="table">
 			<tr>
 				<th class="table-heading">Properties inherited from <a href="GameQ.Protocols.Source.html"><span>GameQ\Protocols\Source</span></a></th>
@@ -1049,6 +1049,9 @@
 <code><var><a href="GameQ.Protocol.html#$transport">$transport</a></var>, <var><a href="GameQ.Protocol.html#$process_methods">$process_methods</a></var>, <var><a href="GameQ.Protocol.html#$packets_response">$packets_response</a></var>, <var><a href="GameQ.Protocol.html#$result">$result</a></var>, <var><a href="GameQ.Protocol.html#$options">$options</a></var>, <var><a href="GameQ.Protocol.html#$state">$state</a></var>, </code>				</td>
 			</tr>
 		</table>
+
+
+
 
 
 
