@@ -40,14 +40,6 @@ $results = $GameQ->process();
 
 Need more? See the [Examples](https://github.com/Austinb/GameQ/wiki/Examples-v3) as well as the [Documentation](https://austinb.github.io/GameQ/api/).
 
-### Arma Reforger
-
-Use the `armareforger` type with the game port. The A2S query port defaults to
-17777/UDP and must be enabled and reachable on the server. If it differs, set
-`'options' => ['query_port' => 3023]` when adding the server. The player count
-comes from A2S server information; player details are not requested because
-Reforger's player replies contain placeholder records.
-
 ## Contributing 
  
 Please see [CONTRIBUTING](CONTRIBUTING.md) for details.
