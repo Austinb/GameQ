@@ -19,12 +19,13 @@
 namespace GameQ\Protocols;
 
 /**
- * Class rFactor2
+ * Backwards-compatible alias for rFactor 2.
  *
  * @package GameQ\Protocols
  * @author Wilson Jesus <>
+ * @deprecated Use Rfactor2 instead.
  */
-class Rf2 extends Source
+class Rf2 extends Rfactor2
 {
     /**
      * String name of this protocol class
@@ -39,12 +40,4 @@ class Rf2 extends Source
      * @var string
      */
     protected $name_long = "rFactor 2";
-
-    /**
-     * query_port = client_port + 2
-     * 64092 = 64090 + 2
-     *
-     * @var int
-     */
-    protected $port_diff = 2;
 }
