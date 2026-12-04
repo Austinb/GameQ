@@ -90,6 +90,8 @@ class Rust extends Source
         'builds',
         'tut',
         'premium',
+        'primitive',
+        'gamemode',
         'nexuszone'
     ];
 
@@ -203,6 +205,8 @@ class Rust extends Source
             foreach ($matches[1] as $char) {
                 if (isset($this->compressed_tags[$char])) {
                     $expanded[] = $this->compressed_tags[$char];
+                } else {
+                    $expanded[] = '^' . $char;
                 }
             }
         }
@@ -256,7 +260,7 @@ class Rust extends Source
      * @param string $gametag
      * @return array
      */
-    protected function parseServerKeyword(string $gametag)
+    protected function parseServerKeyword($gametag)
     {
         foreach ($this->server_keywords as $server_keyword => $pattern) {
             if (!preg_match('/^' . preg_quote($server_keyword) . '(' . $pattern . ')$/D', $gametag, $matches)) {

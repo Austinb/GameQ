@@ -94,6 +94,44 @@ class Rust extends Base
                     'max_players' => 575,
                 ],
             ],
+            'compressed tags and current metadata' => [
+                'mp150,cp42,$ruk1,cs131632-26688e,ts6,^u^g,^o^z,EU',
+                [
+                    'server.keywords' => [
+                        'mp' => '150', 'cp' => '42', '$r' => 'uk1', 'cs' => '131632-26688e',
+                        'ts' => '6', 'oxide' => true, 'modded' => true,
+                    ],
+                    'server.tags' => ['primitive', 'gamemode'],
+                    'unhandled.tags' => [],
+                    'region' => 'EU',
+                    'num_players' => 42,
+                    'max_players' => 150,
+                ],
+            ],
+            'uncompressed primitive and gamemode tags' => [
+                'primitive,gamemode',
+                [
+                    'server.keywords' => [],
+                    'server.tags' => ['primitive', 'gamemode'],
+                    'unhandled.tags' => [],
+                ],
+            ],
+            'unknown compressed tags are retained' => [
+                '^w^f,^a,custom',
+                [
+                    'server.keywords' => [],
+                    'server.tags' => ['weekly'],
+                    'unhandled.tags' => ['^f', '^a', 'custom'],
+                ],
+            ],
+            'only unknown compressed tags' => [
+                '^f',
+                [
+                    'server.keywords' => [],
+                    'server.tags' => [],
+                    'unhandled.tags' => ['^f'],
+                ],
+            ],
             'invalid values and unrelated prefixes preserve original counts' => [
                 implode(',', $invalid),
                 [
