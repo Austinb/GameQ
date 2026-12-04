@@ -524,6 +524,16 @@ abstract class Protocol
     }
 
     /**
+     * Maximum response-driven follow-up batches for a query.
+     *
+     * @return int
+     */
+    public function maxFollowUpRounds()
+    {
+        return 1;
+    }
+
+    /**
      * Remove initial control replies consumed by a successfully sent follow-up.
      * Leave other replies available for normal parsing.
      *

@@ -1,0 +1,39 @@
+HTTP/1.1 200
+content-type: application/json;charset=utf-8
+WWW-Authenticate: Basic realm="Pal"
+keep-alive: timeout=15.000000
+content-length: 137
+
+{
+	"version": "v1.0.5.102999",
+	"servername": "GameQ Custom Port",
+	"description": "",
+	"worldguid": "F16BDA53734A40CEBA6AF8A2947E5171"
+}
+||
+HTTP/1.1 200
+content-type: application/json;charset=utf-8
+WWW-Authenticate: Basic realm="Pal"
+keep-alive: timeout=15.000000
+content-length: 191
+
+{
+	"currentplayernum": 0,
+	"serverfps": 59,
+	"serverfpsaverage": 60.099998474121094,
+	"serverframetime": 16.748237609863281,
+	"days": 0,
+	"maxplayernum": 8,
+	"basecampnum": 0,
+	"uptime": 17
+}
+||
+HTTP/1.1 200
+content-type: application/json;charset=utf-8
+WWW-Authenticate: Basic realm="Pal"
+keep-alive: timeout=15.000000
+content-length: 18
+
+{
+	"players": []
+}

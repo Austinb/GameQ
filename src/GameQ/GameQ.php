@@ -544,7 +544,7 @@ class GameQ
     }
 
     /**
-     * Send one response-driven follow-up batch, preserving sockets and prior responses.
+     * Send response-driven follow-up batches, preserving sockets and prior responses.
      *
      * @param array $sockets
      * @param array $responses
@@ -553,37 +553,45 @@ class GameQ
      */
     protected function doQueryFollowUps(array $sockets, array $responses)
     {
-        $follow_up_sockets = [];
-        foreach ($sockets as $socket_id => $socket_data) {
-            $server = $this->servers[$socket_data['server_id']];
-            $initial_responses = isset($responses[$socket_id]) ? $responses[$socket_id] : [];
-            $follow_up_packets = $server->protocol()->getFollowUpPackets($initial_responses);
-            if (empty($follow_up_packets)) {
-                continue;
-            }
-            try {
-                $this->writePackets($socket_data['socket'], $follow_up_packets);
-                $follow_up_sockets[$socket_id] = $socket_data;
-                $responses[$socket_id] = $server->protocol()->filterConsumedResponses($initial_responses);
-            } catch (QueryException $exception) {
-                if ($this->debug) {
-                    throw new \Exception($exception->getMessage(), $exception->getCode(), $exception);
+        $round = 0;
+        do {
+            $follow_up_sockets = [];
+            foreach ($sockets as $socket_id => $socket_data) {
+                $server = $this->servers[$socket_data['server_id']];
+                if ($round >= $server->protocol()->maxFollowUpRounds()) {
+                    continue;
+                }
+                $initial_responses = isset($responses[$socket_id]) ? $responses[$socket_id] : [];
+                $follow_up_packets = $server->protocol()->getFollowUpPackets($initial_responses);
+                if (empty($follow_up_packets)) {
+                    continue;
+                }
+                try {
+                    $this->writePackets($socket_data['socket'], $follow_up_packets);
+                    $follow_up_sockets[$socket_id] = $socket_data;
+                    $responses[$socket_id] = $server->protocol()->filterConsumedResponses($initial_responses);
+                } catch (QueryException $exception) {
+                    if ($this->debug) {
+                        throw new \Exception($exception->getMessage(), $exception->getCode(), $exception);
+                    }
                 }
             }
-        }
-        if (empty($follow_up_sockets)) {
-            return $responses;
-        }
-        $follow_up_responses = call_user_func_array(
-            [$this->query, 'getResponses'],
-            [$follow_up_sockets, $this->timeout, $this->stream_timeout]
-        );
-        foreach ($follow_up_responses as $socket_id => $socket_responses) {
-            $responses[$socket_id] = array_merge(
-                isset($responses[$socket_id]) ? $responses[$socket_id] : [],
-                $socket_responses
+            if (empty($follow_up_sockets)) {
+                break;
+            }
+            $follow_up_responses = call_user_func_array(
+                [$this->query, 'getResponses'],
+                [$follow_up_sockets, $this->timeout, $this->stream_timeout]
             );
-        }
+            foreach ($follow_up_responses as $socket_id => $socket_responses) {
+                $responses[$socket_id] = array_merge(
+                    isset($responses[$socket_id]) ? $responses[$socket_id] : [],
+                    $socket_responses
+                );
+            }
+            $sockets = array_intersect_key($follow_up_sockets, $follow_up_responses);
+            $round++;
+        } while (true);
 
         return $responses;
     }
