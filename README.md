@@ -40,12 +40,6 @@ $results = $GameQ->process();
 
 Need more? See the [Examples](https://github.com/Austinb/GameQ/wiki/Examples-v3) as well as the [Documentation](https://austinb.github.io/GameQ/api/).
 
-### rFactor 2
-
-Use the `rfactor2` type with the server's client port. GameQ queries client port + 2 by default; set `options.query_port` when the query port differs. The `rf2` type remains supported but is deprecated.
-
-Previously `rfactor2` queried the port supplied in `host` directly. If you supplied a query port there, switch `host` to the client port and set `options.query_port` explicitly to preserve the previous query destination.
-
 ## Contributing 
  
 Please see [CONTRIBUTING](CONTRIBUTING.md) for details.
