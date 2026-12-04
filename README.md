@@ -38,9 +38,9 @@ $GameQ->addServer([
 $results = $GameQ->process();
 ```
 
-Need more? See the [Examples](https://github.com/Austinb/GameQ/wiki/Examples-v3) as well as the [Documentation](https://austinb.github.io/GameQ/api/).
-
 For Source-based games, the optional `port` and `sourcetv_port` response fields are unsigned port numbers. Previously, values above 32767 were returned as negative numbers.
+
+Need more? See the [Examples](https://github.com/Austinb/GameQ/wiki/Examples-v3) as well as the [Documentation](https://austinb.github.io/GameQ/api/).
 
 ## Contributing 
  
