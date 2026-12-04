@@ -12,6 +12,7 @@ if (!isset($argv[1], $argv[2])
             'compressed-rules', 'compressed-rules-reordered',
             'players-challenge', 'rules-challenge', 'players-rules-challenge', 'all-queries-challenge',
             'repeated-players-challenge', 'repeated-rules-challenge',
+            'reuse-rotating', 'reuse-no-challenge', 'reuse-silent',
         ],
         true
     )
@@ -57,6 +58,7 @@ $infoResponse = "\xFF\xFF\xFF\xFFI\x11A2S fixture\x00de_dust2\x00cstrike\x00Coun
 if (strpos($mode, 'compressed-rules') === 0) {
     $compressedRules = require __DIR__ . '/CompressedRules.php';
 }
+$round = 0;
 
 while (($request = stream_socket_recvfrom($server, 1400, 0, $peer)) !== false && $request !== '') {
     echo base64_encode($request), "\n";
@@ -64,11 +66,17 @@ while (($request = stream_socket_recvfrom($server, 1400, 0, $peer)) !== false &&
     $response = '';
     $responses = [];
     if ($request === "\xFF\xFF\xFF\xFF\x56\x00\x00\x00\x00") {
-        if ($answersRulesChallenge) {
+        $round++;
+        if ($mode === 'reuse-rotating' && $round > 1) {
+            $rulesChallenge = $playerChallenge = $ruleQueryChallenge = "\x05%s\x08";
+        }
+        if ($answersRulesChallenge && !($round > 1 && in_array($mode, ['reuse-no-challenge', 'reuse-silent'], true))) {
             $response = "\xFF\xFF\xFF\xFF\x41" . $rulesChallenge;
         }
     } elseif (substr($request, 0, strlen($info)) === $info) {
-        if ($requiresInfoChallenge) {
+        if ($mode === 'reuse-silent' && $round > 1) {
+            continue;
+        } elseif ($requiresInfoChallenge) {
             if ($request === $info) {
                 $response = "\xFF\xFF\xFF\xFF\x41" . $infoChallenge;
             } elseif ($request === $info . $infoChallenge

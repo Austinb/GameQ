@@ -118,6 +118,13 @@ abstract class Protocol
     protected $packets = [];
 
     /**
+     * Original request templates containing a challenge placeholder.
+     *
+     * @var array|null
+     */
+    protected $challenge_packets = null;
+
+    /**
      * Holds the response headers and the method to use to process them.
      *
      * @var array
@@ -411,6 +418,21 @@ abstract class Protocol
     }
 
     /**
+     * Reset response and challenge state before querying this server again.
+     *
+     * @return void
+     */
+    public function resetForQuery()
+    {
+        $this->packets_response = [];
+        if ($this->challenge_packets !== null) {
+            foreach ($this->challenge_packets as $packet_type => $packet) {
+                $this->packets[$packet_type] = $packet;
+            }
+        }
+    }
+
+    /**
      * Parse the challenge response and add it to the buffer items that need it.
      * This should be overloaded by extending class
      *
@@ -435,8 +457,16 @@ abstract class Protocol
      */
     protected function challengeApply($challenge_string)
     {
-        // Let's loop through all the packets and append the challenge where it is needed
-        foreach ($this->packets as $packet_type => $packet) {
+        if ($this->challenge_packets === null) {
+            $this->challenge_packets = [];
+            foreach ($this->packets as $packet_type => $packet) {
+                if (strpos($packet, '%s') !== false) {
+                    $this->challenge_packets[$packet_type] = $packet;
+                }
+            }
+        }
+
+        foreach ($this->challenge_packets as $packet_type => $packet) {
             $this->packets[$packet_type] = sprintf($packet, $challenge_string);
         }
 
