@@ -221,7 +221,13 @@ class Native extends Core
                 }
 
                 // Add the response we got back
-                $responses[(int)$socket][] = $response;
+                $socket_id = (int)$socket;
+                $responses[$socket_id][] = $response;
+                if (isset($sockets[$socket_id]['protocol'])
+                    && $sockets[$socket_id]['protocol']->isResponseComplete($responses[$socket_id])
+                ) {
+                    unset($sockets_tmp[$socket_id]);
+                }
             }
 
             // Because stream_select modifies read we need to reset it each time to the original array of sockets

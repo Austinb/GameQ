@@ -520,6 +520,19 @@ abstract class Protocol
     }
 
     /**
+     * Whether a protocol has received all data needed for this query stage.
+     *
+     * @SuppressWarnings(PHPMD.UnusedFormalParameter)
+     *
+     * @param array $responses
+     * @return bool
+     */
+    public function isResponseComplete(array $responses)
+    {
+        return false;
+    }
+
+    /**
      * Select one follow-up batch from the initial replies; an empty array sends nothing.
      *
      * @SuppressWarnings(PHPMD.UnusedFormalParameter)
