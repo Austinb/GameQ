@@ -473,7 +473,7 @@ class Source extends Protocol
             $edf = $buffer->readInt8();
 
             if ($edf & 0x80) {
-                $result->add('port', $buffer->readInt16Signed());
+                $result->add('port', $buffer->readInt16());
             }
 
             if ($edf & 0x10) {
@@ -481,7 +481,7 @@ class Source extends Protocol
             }
 
             if ($edf & 0x40) {
-                $result->add('sourcetv_port', $buffer->readInt16Signed());
+                $result->add('sourcetv_port', $buffer->readInt16());
                 $result->add('sourcetv_name', $buffer->readString());
             }
 
