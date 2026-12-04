@@ -40,6 +40,10 @@ $results = $GameQ->process();
 
 Need more? See the [Examples](https://github.com/Austinb/GameQ/wiki/Examples-v3) as well as the [Documentation](https://austinb.github.io/GameQ/api/).
 
+For Source-based games, GameQ waits up to the configured `timeout` for the first response in each query phase.
+Unresponsive servers can therefore make a query take longer; an offline result can still be caused by packet loss
+or network filtering rather than a stopped server.
+
 ## Contributing 
  
 Please see [CONTRIBUTING](CONTRIBUTING.md) for details.

@@ -30,6 +30,7 @@ namespace GameQ\Protocols;
  * Instructions
  *
  * Before using this class, you need to make sure that your server is running GS4 status listener.
+ * This uses UDP Query, not the TCP server list ping; servers can respond to ping without enabling Query.
  *
  * Look for those settings in server.properties:
  *
