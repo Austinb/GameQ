@@ -51,6 +51,11 @@ class Armareforger extends Source
     protected $name_long = 'Arma Reforger';
 
     /**
+     * @var null|string
+     */
+    protected $join_link = null;
+
+    /**
      * @param int $clientPort
      * @return int
      * @SuppressWarnings(PHPMD.UnusedFormalParameter)
@@ -58,6 +63,23 @@ class Armareforger extends Source
     public function findQueryPort($clientPort)
     {
         return 17777;
+    }
+
+    /**
+     * Reforger encodes the advertised A2S port in network byte order.
+     *
+     * @param Buffer $buffer
+     * @return array
+     * @throws \GameQ\Exception\Protocol
+     */
+    protected function processDetails(Buffer $buffer)
+    {
+        $result = parent::processDetails($buffer);
+        if (isset($result['port'])) {
+            $result['port'] = (($result['port'] & 0xFF) << 8) | ($result['port'] >> 8);
+        }
+
+        return $result;
     }
 
     /**

@@ -18,8 +18,31 @@
 
 namespace GameQ\Tests\Protocols;
 
-class Armareforger extends \GameQ\Tests\TestBase
+class Armareforger extends Base
 {
+    public function testJoinLink()
+    {
+        $server = new \GameQ\Server(['type' => 'armareforger', 'host' => '127.0.0.1:2001']);
+        $this->assertNull($server->getJoinLink());
+    }
+
+    /**
+     * @dataProvider loadData
+     */
+    public function testResponses($responses, $result)
+    {
+        $server = key($result);
+        $testResult = $this->queryTest(
+            $server,
+            'armareforger',
+            $responses,
+            false,
+            ['query_port' => $result[$server]['gq_port_query']]
+        );
+
+        $this->assertEqualsDelta($result[$server], $testResult, 0.0000001);
+    }
+
     public function testQueryPorts()
     {
         $server = new \GameQ\Server(['type' => 'armareforger', 'host' => '127.0.0.1:2001']);
@@ -57,6 +80,16 @@ class Armareforger extends \GameQ\Tests\TestBase
         $this->assertSame("\xFF\xFF\xFF\xFFVabcd", $packets['rules']);
     }
 
+    public function testInfoWithoutAdvertisedPort()
+    {
+        $protocol = new \GameQ\Protocols\Armareforger();
+        $protocol->packetResponse([
+            "\xFF\xFF\xFF\xFFI\x11Fixture\x00Everon\x00\x00Reforger\x00"
+            . pack('vCCC', 0, 0, 16, 0) . "dl\x00\x01v\x00",
+        ]);
+        $this->assertArrayNotHasKey('port', $protocol->processResponse());
+    }
+
     /**
      * @dataProvider responseOrder
      */
@@ -71,6 +104,7 @@ class Armareforger extends \GameQ\Tests\TestBase
         $this->assertSame('Everon', $result['gq_mapname']);
         $this->assertSame(120, $result['gq_numplayers']);
         $this->assertSame(128, $result['gq_maxplayers']);
+        $this->assertSame(17777, $result['port']);
         $this->assertSame([], $result['players']);
         if (count($responses) === 2) {
             $this->assertSame(0, $result['num_rules']);
@@ -80,7 +114,7 @@ class Armareforger extends \GameQ\Tests\TestBase
     public function responseOrder()
     {
         $info = "\xFF\xFF\xFF\xFFI\x11Fixture Reforger\x00Everon\x00\x00Reforger\x00"
-            . pack('vCCC', 0, 120, 128, 0) . "dl\x00\x01v\x00";
+            . pack('vCCC', 0, 120, 128, 0) . "dl\x00\x01v\x00\x80" . pack('n', 17777);
         $rules = "\xFF\xFF\xFF\xFFE\x00\x00";
 
         return [
