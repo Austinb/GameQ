@@ -23,6 +23,15 @@ use GameQ\Exception\Protocol as ProtocolException;
 class Uox3 extends Base
 {
     /**
+     * @dataProvider loadData
+     */
+    public function testCapturedResponses($responses, $result)
+    {
+        $server = key($result);
+        $this->assertEquals($result[$server], $this->queryTest($server, 'uox3', $responses));
+    }
+
+    /**
      * @dataProvider statusResponses
      */
     public function testStatusResponse($response, $hostname, $clients)
