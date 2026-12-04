@@ -555,27 +555,7 @@ class GameQ
     {
         $round = 0;
         do {
-            $follow_up_sockets = [];
-            foreach ($sockets as $socket_id => $socket_data) {
-                $server = $this->servers[$socket_data['server_id']];
-                if ($round >= $server->protocol()->maxFollowUpRounds()) {
-                    continue;
-                }
-                $initial_responses = isset($responses[$socket_id]) ? $responses[$socket_id] : [];
-                $follow_up_packets = $server->protocol()->getFollowUpPackets($initial_responses);
-                if (empty($follow_up_packets)) {
-                    continue;
-                }
-                try {
-                    $this->writePackets($socket_data['socket'], $follow_up_packets);
-                    $follow_up_sockets[$socket_id] = $socket_data;
-                    $responses[$socket_id] = $server->protocol()->filterConsumedResponses($initial_responses);
-                } catch (QueryException $exception) {
-                    if ($this->debug) {
-                        throw new \Exception($exception->getMessage(), $exception->getCode(), $exception);
-                    }
-                }
-            }
+            $follow_up_sockets = $this->prepareFollowUpSockets($sockets, $responses, $round);
             if (empty($follow_up_sockets)) {
                 break;
             }
@@ -594,6 +574,40 @@ class GameQ
         } while (true);
 
         return $responses;
+    }
+
+    /**
+     * @param array $sockets
+     * @param array $responses
+     * @param int $round
+     * @return array
+     * @throws \Exception
+     */
+    protected function prepareFollowUpSockets(array $sockets, array &$responses, $round)
+    {
+        $follow_up_sockets = [];
+        foreach ($sockets as $socket_id => $socket_data) {
+            $server = $this->servers[$socket_data['server_id']];
+            if ($round >= $server->protocol()->maxFollowUpRounds()) {
+                continue;
+            }
+            $initial_responses = isset($responses[$socket_id]) ? $responses[$socket_id] : [];
+            $follow_up_packets = $server->protocol()->getFollowUpPackets($initial_responses);
+            if (empty($follow_up_packets)) {
+                continue;
+            }
+            try {
+                $this->writePackets($socket_data['socket'], $follow_up_packets);
+                $follow_up_sockets[$socket_id] = $socket_data;
+                $responses[$socket_id] = $server->protocol()->filterConsumedResponses($initial_responses);
+            } catch (QueryException $exception) {
+                if ($this->debug) {
+                    throw new \Exception($exception->getMessage(), $exception->getCode(), $exception);
+                }
+            }
+        }
+
+        return $follow_up_sockets;
     }
 
     /**
