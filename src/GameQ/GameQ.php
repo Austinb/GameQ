@@ -326,6 +326,10 @@ class GameQ
         // Define the return
         $results = [];
 
+        foreach ($this->servers as $server) {
+            $server->protocol()->resetForQuery();
+        }
+
         // @todo: Add break up into loop to split large arrays into smaller chunks
 
         // Do server challenge(s) first, if any
