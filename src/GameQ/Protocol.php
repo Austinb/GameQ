@@ -498,6 +498,15 @@ abstract class Protocol
     }
 
     /**
+     * @param Server $server
+     * @return array
+     */
+    public function getQueryTarget(Server $server)
+    {
+        return [$server->ip, $server->port_query];
+    }
+
+    /**
      * Whether received partial data needs more time within the query timeout.
      *
      * @SuppressWarnings(PHPMD.UnusedFormalParameter)
