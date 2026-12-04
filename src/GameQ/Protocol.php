@@ -468,6 +468,19 @@ abstract class Protocol
     }
 
     /**
+     * Whether received partial data needs more time within the query timeout.
+     *
+     * @SuppressWarnings(PHPMD.UnusedFormalParameter)
+     *
+     * @param array $responses
+     * @return bool
+     */
+    public function hasPendingResponse(array $responses)
+    {
+        return false;
+    }
+
+    /**
      * Select one follow-up batch from the initial replies; an empty array sends nothing.
      *
      * @SuppressWarnings(PHPMD.UnusedFormalParameter)

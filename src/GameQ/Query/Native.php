@@ -188,9 +188,20 @@ class Native extends Core
             // Now lets listen for some streams, but do not cross the streams!
             $streams = stream_select($read, $write, $except, 0, $stream_timeout);
 
-            // We had error or no streams left, kill the loop
-            if ($streams === false || ($streams <= 0)) {
+            if ($streams === false || ($streams === 0 && $stream_timeout <= 0)) {
                 break;
+            }
+            if ($streams === 0) {
+                foreach ($sockets_tmp as $socket_id => $socket) {
+                    $received = isset($responses[$socket_id]) ? $responses[$socket_id] : [];
+                    if (!isset($sockets[$socket_id]['protocol'])
+                        || !$sockets[$socket_id]['protocol']->hasPendingResponse($received)
+                    ) {
+                        unset($sockets_tmp[$socket_id]);
+                    }
+                }
+                $read = $sockets_tmp;
+                continue;
             }
 
             // Loop the sockets that received data back

@@ -17,14 +17,17 @@
  */
 namespace GameQ\Protocols;
 
+use GameQ\Buffer;
 use GameQ\Exception\Protocol as Exception;
 use GameQ\Result;
+use GameQ\Server;
 
 /**
  * Tshock Protocol Class
  *
  * Result from this call should be a header + JSON response
  * Player and rule lists may be omitted by summary-only REST endpoints.
+ * HTTP/1.1 persistence avoids servers closing before the full response is sent.
  *
  * References:
  * - https://tshock.atlassian.net/wiki/display/TSHOCKPLUGINS/REST+API+Endpoints#RESTAPIEndpoints-/status
@@ -36,15 +39,6 @@ use GameQ\Result;
  */
 class Tshock extends Http
 {
-    /**
-     * Packets to send
-     *
-     * @var array
-     */
-    protected $packets = [
-        self::PACKET_STATUS => "GET /v2/server/status?players=true&rules=true HTTP/1.0\r\nAccept: */*\r\n\r\n",
-    ];
-
     /**
      * The protocol being used
      *
@@ -90,6 +84,49 @@ class Tshock extends Http
     ];
 
     /**
+     * @param Server $server
+     * @return void
+     */
+    public function beforeSend(Server $server)
+    {
+        $this->packets[self::PACKET_STATUS] = sprintf(
+            "GET /v2/server/status?players=true&rules=true HTTP/1.1\r\n"
+            . "Host: %s:%d\r\nAccept: */*\r\nConnection: keep-alive\r\n\r\n",
+            $server->ip,
+            $server->port_query
+        );
+    }
+
+    /**
+     * @param array $responses
+     * @return bool
+     */
+    public function hasPendingResponse(array $responses)
+    {
+        if (empty($responses)) {
+            return false;
+        }
+        $http = explode("\r\n\r\n", implode('', $responses), 2);
+        if (!isset($http[1])) {
+            return true;
+        }
+        if (preg_match('/^Transfer-Encoding:\s*chunked\s*$/mi', $http[0])) {
+            try {
+                $this->decodeChunks($http[1]);
+            } catch (Exception $exception) {
+                return true;
+            }
+
+            return false;
+        }
+        if (preg_match('/^Content-Length:\s*(\d+)\s*$/mi', $http[0], $length)) {
+            return strlen($http[1]) < (int)$length[1];
+        }
+
+        return false;
+    }
+
+    /**
      * Process the response
      *
      * @return array
@@ -101,8 +138,12 @@ class Tshock extends Http
             return [];
         }
         
-        // Implode and rip out the JSON
-        preg_match('/\{(.*)\}/ms', implode('', $this->packets_response), $matches);
+        $response = implode('', $this->packets_response);
+        $http = explode("\r\n\r\n", $response, 2);
+        if (isset($http[1]) && preg_match('/^Transfer-Encoding:\s*chunked\s*$/mi', $http[0])) {
+            $response = $this->decodeChunks($http[1]);
+        }
+        preg_match('/\{(.*)\}/ms', $response, $matches);
 
         // Return should be JSON, let's validate
         if (!isset($matches[0]) || ($json = json_decode($matches[0])) === null) {
@@ -144,6 +185,47 @@ class Tshock extends Http
         $result->add('rules', $this->processRules($json));
 
         return $result->fetch();
+    }
+
+    /**
+     * @param string $response
+     * @return string
+     * @throws Exception
+     */
+    protected function decodeChunks($response)
+    {
+        $buffer = new Buffer($response);
+        $body = '';
+        while ($buffer->getLength() > 0) {
+            if (!preg_match('/\A([0-9a-f]+)(?:;[^\r\n]*)?\r\z/i', $buffer->readString("\n"), $size)) {
+                throw new Exception('Invalid TShock HTTP chunk size.');
+            }
+            $length = filter_var('0x' . $size[1], FILTER_VALIDATE_INT, [
+                'flags' => FILTER_FLAG_ALLOW_HEX,
+                'options' => ['min_range' => 0, 'max_range' => $buffer->getLength()],
+            ]);
+            if ($length === false) {
+                throw new Exception('Incomplete TShock HTTP chunk.');
+            }
+            if ($length === 0) {
+                while ($buffer->readString("\n") !== "\r") {
+                    if ($buffer->getLength() === 0) {
+                        throw new Exception('Incomplete TShock HTTP trailers.');
+                    }
+                }
+                if ($buffer->getLength() !== 0) {
+                    throw new Exception('Unexpected data after TShock HTTP chunks.');
+                }
+
+                return $body;
+            }
+            $body .= $buffer->read($length);
+            if ($buffer->read(2) !== "\r\n") {
+                throw new Exception('Invalid TShock HTTP chunk terminator.');
+            }
+        }
+
+        throw new Exception('Missing final TShock HTTP chunk.');
     }
 
     /**
