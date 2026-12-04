@@ -1,4 +1,5 @@
 * text=auto
+tests/Protocols/Providers/Palworld/*_response.txt -text whitespace=cr-at-eol
 
 /build export-ignore
 /examples export-ignore
