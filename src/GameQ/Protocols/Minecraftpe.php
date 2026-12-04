@@ -19,7 +19,9 @@
 namespace GameQ\Protocols;
 
 /**
- * Minecraft PE (BE) Protocol Class
+ * Legacy Minecraft Pocket Edition (GameSpy Query) Protocol Class
+ *
+ * Modern Pocket Edition/mobile servers use Minecraftbe instead.
  *
  * @package GameQ\Protocols
  *

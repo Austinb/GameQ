@@ -27,7 +27,7 @@ use GameQ\Server;
 /**
  * Raknet Protocol Class
  *
- * See https://wiki.vg/Raknet_Protocol for more techinal information
+ * See https://wiki.bedrock.dev/servers/raknet for more technical information.
  *
  * @author Austin Bischoff <austin@codebeard.com>
  */
@@ -143,6 +143,10 @@ class Raknet extends Protocol
 
         // Here on is server information delimited by semicolons (;)
         $info = explode(';', $buffer->getBuffer());
+        if (count($info) < 6) {
+            throw new Exception('Incomplete RakNet server information.');
+        }
+        $info = array_pad($info, 12, null);
 
         $result->add('edition', $info[0]);
         $result->add('motd_line_1', $info[1]);
@@ -153,7 +157,7 @@ class Raknet extends Protocol
         $result->add('server_uid', $info[6]);
         $result->add('motd_line_2', $info[7]);
         $result->add('gamemode', $info[8]);
-        $result->add('gamemode_numeric', (int)$info[9]);
+        $result->add('gamemode_numeric', (isset($info[9])) ? (int)$info[9] : null);
         $result->add('port_ipv4', (isset($info[10])) ? (int)$info[10] : null);
         $result->add('port_ipv6', (isset($info[11])) ? (int)$info[11] : null);
         $result->add('dedicated', 1);
