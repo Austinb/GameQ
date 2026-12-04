@@ -119,7 +119,7 @@ class Bf3 extends Protocol
     ];
 
     /**
-     * Process the response for the StarMade server
+     * Process the response for the Battlefield server
      *
      * @return array
      * @throws \GameQ\Exception\Protocol
@@ -129,49 +129,31 @@ class Bf3 extends Protocol
         // Holds the results sent back
         $results = [];
 
-        // Holds the processed packets after having been reassembled
+        // Separate TCP stream frames using their declared lengths.
         $processed = [];
+        $stream = new Buffer(implode('', $this->packets_response));
 
-        // Start up the index for the processed
-        $sequence_id_last = 0;
-
-        foreach ($this->packets_response as $packet) {
-            // Create a new buffer
-            $buffer = new Buffer($packet);
-
-            // Each "good" packet begins with sequence_id (32-bit)
-            $sequence_id = $buffer->readInt32();
-
-            // Sequence id is a response
-            if (array_key_exists($sequence_id, $this->responses)) {
-                $processed[$sequence_id] = $buffer->getBuffer();
-                $sequence_id_last = $sequence_id;
-            } else {
-                // This is a continuation of the previous packet, reset the buffer and append
-                $buffer->jumpto(0);
-
-                // Append
-                $processed[$sequence_id_last] .= $buffer->getBuffer();
-            }
-        }
-
-        unset($buffer, $sequence_id_last, $sequence_id);
-
-        // Iterate over the combined packets and do some work
-        foreach ($processed as $sequence_id => $data) {
-            // Create a new buffer
-            $buffer = new Buffer($data);
-
-            // Get the length of the packet
-            $packetLength = $buffer->getLength();
-
-            // Check to make sure the expected length matches the real length
-            // Subtract 4 for the sequence_id pulled out earlier
-            if ($packetLength != ($buffer->readInt32() - 4)) {
+        while ($stream->getLength() > 0) {
+            if ($stream->getLength() < 8) {
                 throw new Exception(__METHOD__ . " packet length does not match expected length!");
             }
 
-            // Now we need to call the proper method
+            $sequence_id = $stream->readInt32();
+            $packetLength = $stream->readInt32();
+
+            if ($packetLength < 12 || $packetLength - 8 > $stream->getLength()) {
+                throw new Exception(__METHOD__ . " packet length does not match expected length!");
+            }
+
+            if (!array_key_exists($sequence_id, $this->responses)) {
+                throw new Exception(__METHOD__ . " unknown response sequence id: " . $sequence_id);
+            }
+
+            $processed[$sequence_id] = $stream->read($packetLength - 8);
+        }
+
+        foreach ($processed as $sequence_id => $data) {
+            $buffer = new Buffer($data);
             $results = array_merge(
                 $results,
                 call_user_func_array([$this, $this->responses[$sequence_id]], [$buffer])
