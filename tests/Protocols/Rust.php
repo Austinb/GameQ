@@ -94,6 +94,44 @@ class Rust extends Base
                     'max_players' => 575,
                 ],
             ],
+            'compressed tags and current metadata' => [
+                'mp150,cp42,$ruk1,cs131632-26688e,ts6,^u^g,^o^z,EU',
+                [
+                    'server.keywords' => [
+                        'mp' => '150', 'cp' => '42', '$r' => 'uk1', 'cs' => '131632-26688e',
+                        'ts' => '6', 'oxide' => true, 'modded' => true,
+                    ],
+                    'server.tags' => ['primitive', 'gamemode'],
+                    'unhandled.tags' => [],
+                    'region' => 'EU',
+                    'num_players' => 42,
+                    'max_players' => 150,
+                ],
+            ],
+            'uncompressed primitive and gamemode tags' => [
+                'primitive,gamemode',
+                [
+                    'server.keywords' => [],
+                    'server.tags' => ['primitive', 'gamemode'],
+                    'unhandled.tags' => [],
+                ],
+            ],
+            'unknown compressed tags are retained' => [
+                '^w^f,^a,custom',
+                [
+                    'server.keywords' => [],
+                    'server.tags' => ['weekly'],
+                    'unhandled.tags' => ['^f', '^a', 'custom'],
+                ],
+            ],
+            'only unknown compressed tags' => [
+                '^f',
+                [
+                    'server.keywords' => [],
+                    'server.tags' => [],
+                    'unhandled.tags' => ['^f'],
+                ],
+            ],
             'invalid values and unrelated prefixes preserve original counts' => [
                 implode(',', $invalid),
                 [
@@ -135,6 +173,36 @@ class Rust extends Base
     }
 
     /**
+     * @dataProvider playerCountCases
+     */
+    public function testPlayerCountResponseOrder($keywords, $playersFirst, $expected)
+    {
+        $info = "\xFF\xFF\xFF\xFFI\x11Rust Fixture\x00Procedural Map\x00rust\x00Rust\x00"
+            . pack('vCCC', 0, 1, 2, 0) . "dw\x00\x01" . "1.0\x00\x20" . $keywords . "\x00";
+        $player = "\x00Player\x00" . pack('V', 0) . pack('f', 0);
+        $players = "\xFF\xFF\xFF\xFFD\x02" . $player . $player;
+        $server = new \GameQ\Server(['type' => 'rust', 'host' => '127.0.0.1:28015']);
+        $server->protocol()->packetResponse($playersFirst ? [$players, $info] : [$info, $players]);
+        $result = $server->protocol()->processResponse();
+        $normalized = (new \GameQ\Filters\Normalize())->apply($result, $server);
+
+        $this->assertSame($expected, $result['num_players']);
+        $this->assertSame($expected, $normalized['gq_numplayers']);
+        $this->assertCount(2, $result['players']);
+    }
+
+    public function playerCountCases()
+    {
+        return [
+            'info before player list' => ['mp400,cp300', false, 300],
+            'player list before info' => ['mp400,cp300', true, 300],
+            'zero players' => ['mp400,cp0', false, 0],
+            'invalid keyword falls back to player list' => ['mp400,cp-1', false, 2],
+            'missing keyword falls back to player list' => ['mp400', false, 2],
+        ];
+    }
+
+    /**
      * Test responses for Rust
      *
      * @dataProvider loadData
@@ -144,6 +212,10 @@ class Rust extends Base
      */
     public function testResponses($responses, $result)
     {
+        \GameQ\Tests\MockDNS::mockHosts([
+            'rtg.rustoria.uk' => '208.103.169.222'
+        ]);
+
         // Pull the first key off the array this is the server ip:port
         $server = key($result);
 
